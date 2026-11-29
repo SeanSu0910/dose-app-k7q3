@@ -1,5 +1,5 @@
 /* Dose service worker — caches the app so it runs fully offline. Bump VERSION on every deploy. */
-const VERSION = 'dose-v2.1.0';
+const VERSION = 'dose-v2.1.1';
 const ASSETS = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-64.png',

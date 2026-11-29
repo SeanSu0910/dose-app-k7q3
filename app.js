@@ -27,10 +27,10 @@ const SIZE_PRESETS = [250, 355, 444, 458, 473, 500, 710];
 const MINI = 'mini 355 mL value scaled from the 473 mL label';
 const BIG = '710 mL resealable can — same caffeine as the 473 (Canadian cap)';
 const CATALOG = [
-  ['c-m-og', 'Monster', '', 'Original (Green)', 'full', [[355, 120], [473, 160], [710, 160]], 1, 'Regular Monster. ' + MINI],
+  ['c-m-og', 'Monster', '', 'Original', 'full', [[355, 125], [473, 160], [710, 160]], 1, 'Regular Monster (green can)'],
   ['c-m-zero', 'Monster', '', 'Zero Sugar', 'zero', [[473, 158], [710, 160]], 0, ''],
   ['c-m-white', 'Monster', 'Ultra', 'White', 'zero', [[355, 105], [473, 140], [710, 140]], 1, 'Zero Ultra a.k.a. the White Monster. ' + MINI + '. ' + BIG],
-  ['c-mu-strawberry', 'Monster', 'Ultra', 'Strawberry Dreams', 'zero', [[355, 113], [473, 150]], 1, MINI],
+  ['c-mu-strawberry', 'Monster', 'Ultra', 'Strawberry Dreams', 'zero', [[355, 124], [473, 165]], 1, '165 mg checked on the can. ' + MINI],
   ['c-mu-paradise', 'Monster', 'Ultra', 'Paradise', 'zero', [[355, 113], [473, 150], [710, 150]], 1, MINI + '. ' + BIG],
   ['c-mu-fiesta', 'Monster', 'Ultra', 'Fiesta Mango', 'zero', [[473, 150]], 1, ''],
   ['c-mu-red', 'Monster', 'Ultra', 'Red', 'zero', [[473, 150]], 1, ''],
@@ -38,7 +38,7 @@ const CATALOG = [
   ['c-mu-violet', 'Monster', 'Ultra', 'Violet', 'zero', [[473, 140]], 1, 'Monster Canada lists 140 mg (150 elsewhere)'],
   ['c-mu-watermelon', 'Monster', 'Ultra', 'Watermelon', 'zero', [[473, 150]], 1, ''],
   ['c-mu-ruby', 'Monster', 'Ultra', 'Fantasy Ruby Red', 'zero', [[473, 150]], 1, ''],
-  ['c-mu-peachy', 'Monster', 'Ultra', 'Peachy Keen', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-peachy', 'Monster', 'Ultra', 'Peachy Keen', 'zero', [[355, 113], [473, 150]], 1, ''],
   ['c-mu-guava', 'Monster', 'Ultra', 'Vice Guava', 'zero', [[473, 150]], 1, ''],
   ['c-mu-sunrise', 'Monster', 'Ultra', 'Sunrise', 'zero', [[473, 150]], 0, ''],
   ['c-mu-blue', 'Monster', 'Ultra', 'Blue Hawaiian', 'zero', [[473, 150]], 0, ''],
@@ -54,7 +54,7 @@ const CATALOG = [
   ['c-mr-berry', 'Monster', 'Rehab', 'Wild Berry Tea', 'low', [[458, 170]], 1, 'Non-carbonated tea'],
   ['c-reign-orange', 'Reign', '', 'Orange Dreamsicle', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
   ['c-reign-cherry', 'Reign', '', 'Cherry Limeade', 'zero', [[473, 180]], 1, 'Canadian version'],
-  ['c-reign-sherbet', 'Reign', '', 'Strawberry Sherbet', 'zero', [[473, 180]], 1, 'Canadian version'],
+  ['c-reign-sherbet', 'Reign', '', 'Reignbow Sherbet', 'zero', [[473, 180]], 1, 'Canadian version'],
   ['c-reign-gummy', 'Reign', '', 'White Gummy Bear', 'zero', [[473, 180]], 1, 'Canadian version'],
   ['c-reign-razzle', 'Reign', '', 'Razzle Berry', 'zero', [[473, 180]], 0, ''],
   ['c-ghost-warheads', 'Ghost', '', 'Sour Watermelon Warheads', 'zero', [[473, 180]], 1, 'Canadian version (US is 200 mg)'],
@@ -70,11 +70,11 @@ const CATALOG = [
   ['c-bang-bcv', 'Bang', '', 'Black Cherry Vanilla', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
   ['c-bang-peach', 'Bang', '', 'Peach Mango', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
   ['c-bang-razz', 'Bang', '', 'Blue Razz', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
-  ['c-rs-lime', 'Rockstar', 'Zero', 'Strawberry Lime', 'zero', [[473, 160]], 1, 'Canadian Rockstar cans list 160 mg'],
+  ['c-rs-lime', 'Rockstar', '', 'Strawberry Lime', 'zero', [[473, 160]], 1, 'Canadian Rockstar cans list 160 mg'],
   ['c-rs-punch', 'Rockstar', 'Punched', 'Fruit Punch', 'full', [[473, 160]], 1, 'Canadian version (US is 240 mg)'],
   ['c-c4-grape', 'C4', '', 'Popsicle Grape', 'zero', [[473, 200]], 1, 'C4 Performance Energy'],
   ['c-rb-og', 'Red Bull', '', 'Original', 'full', [[250, 80], [355, 114], [473, 151]], 0, ''],
-  ['c-rb-zero', 'Red Bull', '', 'Sugarfree / Zero', 'zero', [[250, 80], [355, 114], [473, 151]], 0, ''],
+  ['c-rb-zero', 'Red Bull', '', 'Sugarfree', 'zero', [[250, 80], [355, 114], [473, 151]], 0, ''],
   ['c-mcd-dragon', 'McDonald’s', 'Red Bull', 'Dragonberry Energizer', 'full', [[0, 80]], 1, 'One 250 mL can of Red Bull inside (Zero version too)'],
   ['c-mcd-tropic', 'McDonald’s', 'Red Bull', 'Tropicberry Energizer', 'full', [[0, 80]], 0, 'One 250 mL can of Red Bull inside'],
 ];
@@ -83,7 +83,7 @@ const DEFAULT_QUICK = ['c-m-og', 'c-m-white', 'c-mu-strawberry', 'c-mp-mango', '
 const LEGACY_IDS = ['monster', 'monster-zero', 'monster-ultra', 'monster-white', 'monster-reserve', 'monster-juice', 'reign', 'ghost', 'mcd-energizer', 'redbull-250', 'redbull-473', 'celsius', 'alani'];
 const EXTRA_KW = {
   'c-mcd-dragon': ['energizer', 'mcdonalds', 'mcd', 'dragonberry', 'dragon berry'], 'c-mcd-tropic': ['tropicberry'],
-  'c-m-og': ['regular', 'og', 'green', 'original'], 'c-m-white': ['white'], 'c-mu-fiesta': ['feastia', 'fiesta', 'mango fiesta'],
+  'c-m-og': ['regular', 'og', 'green', 'original'], 'c-reign-sherbet': ['sherbet', 'strawberry sherbet'], 'c-m-white': ['white'], 'c-mu-fiesta': ['feastia', 'fiesta', 'mango fiesta'],
   'c-mj-mocha': ['mocha'], 'c-mj-vanilla': ['vanilla'], 'c-mu-guava': ['guava'], 'c-mu-ruby': ['ruby'],
 };
 function catDef(row, i) {
