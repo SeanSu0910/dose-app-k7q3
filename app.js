@@ -18,48 +18,114 @@ const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
 const CARD_IDS = ['hero', 'system', 'quick', 'entries', 'insights', 'stock'];
 const CARD_NAMES = { hero: 'Today total', system: 'In your system', quick: 'Quick add', entries: "Today's log", insights: 'Insights', stock: 'Pill bottle' };
 const DEFAULT_SETTINGS = { limit: 400, pillMg: 100, bottleSize: 100, bottlePrice: null, halfLife: 5, bedtime: '23:30', sleepMg: 50, dayStart: 4 };
-// Canadian-market caffeine per can (Health Canada caps energy drinks at 180 mg/serving).
-const DEFAULT_DRINKS = [
-  ['monster', 'Monster', 'Original', 473, 166, 'Canadian label: 164 mg + guarana'],
-  ['monster-zero', 'Monster', 'Zero Sugar', 473, 158, ''],
-  ['monster-ultra', 'Monster', 'Ultra (flavours)', 473, 150, 'e.g. Strawberry Dreams'],
-  ['monster-white', 'Monster', 'Zero Ultra (white)', 473, 140, ''],
-  ['monster-reserve', 'Monster', 'Reserve', 473, 168, ''],
-  ['monster-juice', 'Monster', 'Juice / Khaos', 473, 154, ''],
-  ['reign', 'Reign', 'Total Body Fuel', 473, 180, 'Canadian version (US is 300 mg)'],
-  ['ghost', 'Ghost', 'Energy', 473, 180, 'Canadian version (US is 200 mg)'],
-  ['mcd-energizer', 'McDonald’s', 'Red Bull Energizer', null, 80, 'Any flavour, incl. Zero — one 250 mL can'],
-  ['redbull-250', 'Red Bull', 'Can', 250, 80, ''],
-  ['redbull-473', 'Red Bull', 'Tall can', 473, 151, ''],
-  ['celsius', 'Celsius', 'Energy', 355, 180, 'Canadian version (US is 200 mg)'],
-  ['alani', 'Alani Nu', 'Energy', 355, 140, 'Canadian version'],
+const BRAND_TINT = { 'Monster': 'green', 'Reign': 'yellow', 'Ghost': 'lavender', 'Alani Nu': 'pink', 'Celsius': 'sky', 'Bang': 'red', 'Rockstar': 'peach', 'C4': 'blue', 'Red Bull': 'sapphire', 'McDonald’s': 'maroon' };
+const tintOf = brand => 'b-' + (BRAND_TINT[brand] || 'mauve');
+const SUGAR_LABEL = { full: 'Full sugar', zero: 'Zero sugar', low: 'Low sugar' };
+const SIZE_PRESETS = [250, 355, 444, 458, 473, 500, 710];
+/* Catalog — Canadian-market caffeine (Health Canada caps energy drinks at 180 mg per can; coffee drinks are exempt).
+   [id, brand, line, flavour, sugar, [[mL, mg], ...], favourite, note] */
+const MINI = 'mini 355 mL value scaled from the 473 mL label';
+const BIG = '710 mL resealable can — same caffeine as the 473 (Canadian cap)';
+const CATALOG = [
+  ['c-m-og', 'Monster', '', 'Original (Green)', 'full', [[355, 120], [473, 160], [710, 160]], 1, 'Regular Monster. ' + MINI],
+  ['c-m-zero', 'Monster', '', 'Zero Sugar', 'zero', [[473, 158], [710, 160]], 0, ''],
+  ['c-m-white', 'Monster', 'Ultra', 'White', 'zero', [[355, 105], [473, 140], [710, 140]], 1, 'Zero Ultra a.k.a. the White Monster. ' + MINI + '. ' + BIG],
+  ['c-mu-strawberry', 'Monster', 'Ultra', 'Strawberry Dreams', 'zero', [[355, 113], [473, 150]], 1, MINI],
+  ['c-mu-paradise', 'Monster', 'Ultra', 'Paradise', 'zero', [[355, 113], [473, 150], [710, 150]], 1, MINI + '. ' + BIG],
+  ['c-mu-fiesta', 'Monster', 'Ultra', 'Fiesta Mango', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-red', 'Monster', 'Ultra', 'Red', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-rosa', 'Monster', 'Ultra', 'Rosá', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-violet', 'Monster', 'Ultra', 'Violet', 'zero', [[473, 140]], 1, 'Monster Canada lists 140 mg (150 elsewhere)'],
+  ['c-mu-watermelon', 'Monster', 'Ultra', 'Watermelon', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-ruby', 'Monster', 'Ultra', 'Fantasy Ruby Red', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-peachy', 'Monster', 'Ultra', 'Peachy Keen', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-guava', 'Monster', 'Ultra', 'Vice Guava', 'zero', [[473, 150]], 1, ''],
+  ['c-mu-sunrise', 'Monster', 'Ultra', 'Sunrise', 'zero', [[473, 150]], 0, ''],
+  ['c-mu-blue', 'Monster', 'Ultra', 'Blue Hawaiian', 'zero', [[473, 150]], 0, ''],
+  ['c-mp-mango', 'Monster', '', 'Mango Loco', 'full', [[355, 120], [473, 160]], 1, MINI],
+  ['c-mp-pacific', 'Monster', '', 'Pacific Punch', 'full', [[473, 160]], 1, ''],
+  ['c-mp-khaotic', 'Monster', '', 'Khaotic', 'full', [[473, 160]], 1, 'Older Canadian Khaos label: ~154 mg'],
+  ['c-mp-aussie', 'Monster', '', 'Aussie Lemonade', 'full', [[473, 160]], 1, ''],
+  ['c-mp-pipeline', 'Monster', '', 'Pipeline Punch', 'full', [[473, 160]], 0, ''],
+  ['c-m-reserve', 'Monster', 'Reserve', 'Orange Dreamsicle', 'full', [[473, 168]], 0, ''],
+  ['c-mj-mocha', 'Monster', 'Java', 'Triple Dose Mocha', 'full', [[444, 300]], 1, 'Coffee drink — not under the 180 mg cap'],
+  ['c-mj-vanilla', 'Monster', 'Java', 'Triple Dose French Vanilla', 'full', [[444, 300]], 1, 'Coffee drink — not under the 180 mg cap'],
+  ['c-mj-loca', 'Monster', 'Java', 'Loca Moca', 'full', [[444, 170]], 0, ''],
+  ['c-mr-berry', 'Monster', 'Rehab', 'Wild Berry Tea', 'low', [[458, 170]], 1, 'Non-carbonated tea'],
+  ['c-reign-orange', 'Reign', '', 'Orange Dreamsicle', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
+  ['c-reign-cherry', 'Reign', '', 'Cherry Limeade', 'zero', [[473, 180]], 1, 'Canadian version'],
+  ['c-reign-sherbet', 'Reign', '', 'Strawberry Sherbet', 'zero', [[473, 180]], 1, 'Canadian version'],
+  ['c-reign-gummy', 'Reign', '', 'White Gummy Bear', 'zero', [[473, 180]], 1, 'Canadian version'],
+  ['c-reign-razzle', 'Reign', '', 'Razzle Berry', 'zero', [[473, 180]], 0, ''],
+  ['c-ghost-warheads', 'Ghost', '', 'Sour Watermelon Warheads', 'zero', [[473, 180]], 1, 'Canadian version (US is 200 mg)'],
+  ['c-ghost-cherry', 'Ghost', '', 'Cherry Limeade', 'zero', [[473, 180]], 0, ''],
+  ['c-ghost-orange', 'Ghost', '', 'Orange Cream', 'zero', [[473, 180]], 0, ''],
+  ['c-alani-pink', 'Alani Nu', '', 'Pink Slush', 'zero', [[355, 140]], 1, 'Canadian version'],
+  ['c-alani-orange', 'Alani Nu', '', 'Orange Kiss', 'zero', [[355, 140]], 1, 'Canadian version'],
+  ['c-celsius-peach', 'Celsius', '', 'Peach Vibe', 'zero', [[355, 200]], 1, 'Canadian stores list 200 mg'],
+  ['c-celsius-kiwi', 'Celsius', '', 'Kiwi Guava', 'zero', [[355, 200]], 1, 'Canadian stores list 200 mg'],
+  ['c-celsius-orange', 'Celsius', '', 'Sparkling Orange', 'zero', [[355, 200]], 1, 'Canadian stores list 200 mg'],
+  ['c-celsius-arctic', 'Celsius', '', 'Arctic Vibe', 'zero', [[355, 200]], 1, 'Canadian stores list 200 mg'],
+  ['c-celsius-watermelon', 'Celsius', '', 'Watermelon Lemonade', 'zero', [[355, 200]], 1, 'Canadian stores list 200 mg'],
+  ['c-bang-bcv', 'Bang', '', 'Black Cherry Vanilla', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
+  ['c-bang-peach', 'Bang', '', 'Peach Mango', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
+  ['c-bang-razz', 'Bang', '', 'Blue Razz', 'zero', [[473, 180]], 1, 'Canadian version (US is 300 mg)'],
+  ['c-rs-lime', 'Rockstar', 'Zero', 'Strawberry Lime', 'zero', [[473, 160]], 1, 'Canadian Rockstar cans list 160 mg'],
+  ['c-rs-punch', 'Rockstar', 'Punched', 'Fruit Punch', 'full', [[473, 160]], 1, 'Canadian version (US is 240 mg)'],
+  ['c-c4-grape', 'C4', '', 'Popsicle Grape', 'zero', [[473, 200]], 1, 'C4 Performance Energy'],
+  ['c-rb-og', 'Red Bull', '', 'Original', 'full', [[250, 80], [355, 114], [473, 151]], 0, ''],
+  ['c-rb-zero', 'Red Bull', '', 'Sugarfree / Zero', 'zero', [[250, 80], [355, 114], [473, 151]], 0, ''],
+  ['c-mcd-dragon', 'McDonald’s', 'Red Bull', 'Dragonberry Energizer', 'full', [[0, 80]], 1, 'One 250 mL can of Red Bull inside (Zero version too)'],
+  ['c-mcd-tropic', 'McDonald’s', 'Red Bull', 'Tropicberry Energizer', 'full', [[0, 80]], 0, 'One 250 mL can of Red Bull inside'],
 ];
-const DEFAULT_QUICK = ['monster', 'reign', 'ghost', 'mcd-energizer', 'celsius', 'alani'];
-const EXTRA_KW = { 'mcd-energizer': ['energizer', 'mcdonalds', 'mcd', 'dragonberry', 'tropicberry', 'cranberry'] };
-
-
+const CAT_FAVS = CATALOG.filter(r => r[6]).map(r => r[0]);
+const DEFAULT_QUICK = ['c-m-og', 'c-m-white', 'c-mu-strawberry', 'c-mp-mango', 'c-reign-orange', 'c-ghost-warheads'];
+const LEGACY_IDS = ['monster', 'monster-zero', 'monster-ultra', 'monster-white', 'monster-reserve', 'monster-juice', 'reign', 'ghost', 'mcd-energizer', 'redbull-250', 'redbull-473', 'celsius', 'alani'];
+const EXTRA_KW = {
+  'c-mcd-dragon': ['energizer', 'mcdonalds', 'mcd', 'dragonberry', 'dragon berry'], 'c-mcd-tropic': ['tropicberry'],
+  'c-m-og': ['regular', 'og', 'green', 'original'], 'c-m-white': ['white'], 'c-mu-fiesta': ['feastia', 'fiesta', 'mango fiesta'],
+  'c-mj-mocha': ['mocha'], 'c-mj-vanilla': ['vanilla'], 'c-mu-guava': ['guava'], 'c-mu-ruby': ['ruby'],
+};
+function catDef(row, i) {
+  const [id, brand, line, flavor, sugar, sizes, , note] = row;
+  return { id, brand, line, flavor, sugar, sizes: sizes.map(([ml, mg]) => ({ ml: ml || null, mg })), note, price: null, order: i, cat: true, u: 1 };
+}
 
 /* ---------------- state ---------------- */
 let S, SYNC, ui;
 let dragging = false;
 
 function blank() {
-  return { v: 1, entries: {}, drinks: {}, stock: {}, settings: { ...DEFAULT_SETTINGS, u: 1 }, layout: { today: [...CARD_IDS], quick: [...DEFAULT_QUICK], u: 1 } };
+  return { v: 2, entries: {}, drinks: {}, stock: {}, settings: { ...DEFAULT_SETTINGS, u: 1 }, layout: { today: [...CARD_IDS], quick: [...DEFAULT_QUICK], fav: [...CAT_FAVS], sz: {}, autoRank: false, qv: 2, u: 1 } };
+}
+function convertOldDrink(r) {
+  return { id: r.id, brand: r.brand || 'Custom', line: '', flavor: r.name || '', sugar: /zero|ultra|sugar.?free/i.test(r.name || '') ? 'zero' : 'full',
+    sizes: [{ ml: r.ml || null, mg: Number(r.mg) || 0 }], note: r.note || '', price: r.price ?? null, order: r.order ?? 90, u: r.u || 1, ...(r.del ? { del: true } : {}) };
 }
 function normalize(s) {
   s = s || blank();
   for (const c of ['entries', 'drinks', 'stock']) s[c] = s[c] || {};
   s.settings = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
   s.settings.u = s.settings.u || 1;
-  DEFAULT_DRINKS.forEach(([id, brand, name, ml, mg, note], i) => {
-    if (!s.drinks[id]) s.drinks[id] = { id, brand, name, ml, mg, note, price: null, order: i, u: 1 };
+  // retire the v1 built-in drinks (unless edited), convert any custom v1 drinks to the sizes model
+  for (const r of Object.values(s.drinks)) {
+    if (r.sizes) continue;
+    if (LEGACY_IDS.includes(r.id) && (r.u || 1) <= 1) s.drinks[r.id] = { ...convertOldDrink(r), del: true, u: 2 };
+    else s.drinks[r.id] = convertOldDrink(r);
+  }
+  // catalog: add new drinks; refresh untouched ones so corrected values roll out with app updates
+  CATALOG.forEach((row, i) => {
+    const def = catDef(row, i), cur = s.drinks[def.id];
+    if (!cur || (!cur.del && (cur.u || 1) <= 1)) s.drinks[def.id] = def;
   });
-  const L = s.layout || { u: 1 };
+  const L = { ...(s.layout || { u: 1 }) };
+  if (L.qv !== 2) { L.quick = [...DEFAULT_QUICK]; L.fav = [...CAT_FAVS]; L.sz = {}; L.autoRank = false; L.qv = 2; L.u = (L.u || 1) + 1; }
   let t = (L.today || []).filter(x => CARD_IDS.includes(x));
   CARD_IDS.forEach(x => { if (!t.includes(x)) t.push(x); });
-  t = [...new Set(t)];
-  const q = [...new Set((L.quick || DEFAULT_QUICK))].filter(id => s.drinks[id] && !s.drinks[id].del);
-  s.layout = { today: t, quick: q, u: L.u || 1 };
+  const live = id => s.drinks[id] && !s.drinks[id].del;
+  s.layout = { today: [...new Set(t)], quick: [...new Set(L.quick || [])].filter(live), fav: [...new Set(L.fav || [])].filter(live),
+    sz: L.sz || {}, autoRank: !!L.autoRank, qv: 2, u: L.u || 1 };
+  s.v = 2;
   return s;
 }
 function loadState() {
@@ -93,8 +159,27 @@ const minutesToClock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; const 
 /* ---------------- derived data ---------------- */
 const mgOf = e => Math.round((Number(e.count) || 1) * (Number(e.mgEach) || 0));
 const liveEntries = () => Object.values(S.entries).filter(e => !e.del).sort((a, b) => a.ts - b.ts);
-const liveDrinks = () => Object.values(S.drinks).filter(d => !d.del).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.brand.localeCompare(b.brand));
-const drinkLabel = d => `${d.brand} ${d.name}`;
+const liveDrinks = () => Object.values(S.drinks).filter(d => !d.del).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.brand.localeCompare(b.brand) || a.flavor.localeCompare(b.flavor));
+const drinkLabel = d => [d.brand, d.line, d.flavor].filter(Boolean).join(' ');
+const drinkName = d => [d.line, d.flavor].filter(Boolean).join(' ') || d.brand;
+const fmtMl = ml => ml ? `${ml} mL` : 'one size';
+function sizeOf(d, ml) {
+  const sz = d.sizes || [];
+  return sz.find(x => (x.ml || null) === (ml || null)) || sz.find(x => x.ml === 473) || sz[0] || { ml: null, mg: 0 };
+}
+const defaultSize = d => sizeOf(d, S.layout.sz[d.id]);
+/* how many times each drink was logged (all time) — used for "most drunk first" ranking */
+function drinkCounts() {
+  const c = {};
+  for (const e of data().es) if (e.drinkId) c[e.drinkId] = (c[e.drinkId] || 0) + (Number(e.count) || 1);
+  return c;
+}
+function quickList() {
+  const ids = S.layout.quick.filter(id => S.drinks[id] && !S.drinks[id].del);
+  if (!S.layout.autoRank) return ids;
+  const c = drinkCounts();
+  return ids.map((id, i) => [id, i]).sort((a, b) => (c[b[0]] || 0) - (c[a[0]] || 0) || a[1] - b[1]).map(x => x[0]);
+}
 
 let _cache = null;
 function data() {
@@ -193,7 +278,7 @@ function insights(all) {
   if (!es.length) return [{ tone: 'n', t: 'Nothing logged yet', b: 'Tap −1 when you take a pill and everything here starts filling in.' }];
   const today = dayVal(tk);
   if (today.mg > st.limit) out.push({ tone: 'w', t: `${fmt(today.mg - st.limit)} mg over your ${st.limit} mg limit today`, b: 'Health Canada’s guideline for adults is a max of 400 mg a day from all sources.' });
-  else if (today.mg > 0) { const left = st.limit - today.mg; out.push({ tone: 'g', t: `${fmt(left)} mg left under your limit today`, b: left >= st.pillMg ? `That’s room for ${plural(Math.floor(left / st.pillMg), 'more pill')}, or one ${left >= 180 ? 'Reign / Ghost' : left >= 166 ? 'Monster' : 'Red Bull Energizer'}.` : 'Basically at your limit for the day.' }); }
+  else if (today.mg > 0) { const left = st.limit - today.mg; out.push({ tone: 'g', t: `${fmt(left)} mg left under your limit today`, b: left >= st.pillMg ? `That’s room for ${plural(Math.floor(left / st.pillMg), 'more pill')}, or one ${left >= 180 ? 'Reign / Ghost' : left >= 160 ? 'Monster' : 'Red Bull Energizer'}.` : 'Basically at your limit for the day.' }); }
 
   const amt = amountAt(t), bed = bedtimeNear(t), atBed = amountAt(bed), clr = clearTime(t);
   if (bed > t && atBed >= st.sleepMg) out.push({ tone: 'w', t: `~${fmt(atBed)} mg still active at bedtime (${fmtTime(bed)})`, b: `Should drop under ${st.sleepMg} mg around ${clr ? fmtTime(clr) : '—'}. Caffeine within ~6 h of bed cuts sleep quality even when you still fall asleep fine.` });
@@ -245,13 +330,13 @@ function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^=
 function matchDrink(text, s = S) {
   const t = ' ' + norm(text) + ' ';
   let best = null, bs = 0;
-  const list = Object.values(s.drinks).filter(d => !d.del).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  const list = Object.values(s.drinks).filter(d => !d.del && d.sizes).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   for (const d of list) {
     const brand = norm(d.brand), bfirst = brand.split(' ')[0];
     let sc = 0;
-    if (t.includes(' ' + brand + ' ') || (bfirst.length >= 5 && t.includes(' ' + bfirst))) sc += 10;
-    for (const kw of (EXTRA_KW[d.id] || [])) if (t.includes(kw)) sc += 10;
-    for (const w of norm(d.name).split(' ')) if (w.length > 2 && t.includes(' ' + w)) sc += 2;
+    if (t.includes(' ' + brand + ' ') || (bfirst.length >= 4 && t.includes(' ' + bfirst))) sc += 10;
+    for (const kw of (EXTRA_KW[d.id] || [])) if (t.includes(' ' + kw)) sc += 4;
+    for (const w of norm([d.line, d.flavor].join(' ')).split(' ')) if (w.length > 2 && t.includes(' ' + w)) sc += 3;
     if (sc > bs) { bs = sc; best = d; }
   }
   return bs >= 10 ? best : null;
@@ -290,7 +375,7 @@ function parseKeep(text, refNow = now(), s = S) {
 function itemToEntry(it, s = S, customMg) {
   const base = { id: it.id, ts: it.ts, count: it.count, note: 'imported · time approx', approx: true };
   if (it.isPill) return { ...base, kind: 'pill', mgEach: s.settings.pillMg, label: 'Caffeine pill' };
-  if (it.drink) return { ...base, kind: 'drink', drinkId: it.drink.id, mgEach: it.drink.mg, price: it.drink.price || null, label: drinkLabel(it.drink) };
+  if (it.drink) { const z = it.drink.sizes.find(x => x.ml === 473) || it.drink.sizes[0]; return { ...base, kind: 'drink', drinkId: it.drink.id, ml: z.ml, mgEach: z.mg, price: it.drink.price || null, label: drinkLabel(it.drink) }; }
   return { ...base, kind: 'custom', mgEach: Number(customMg) || 0, label: it.text || 'Custom' };
 }
 
@@ -302,7 +387,11 @@ function addEntry(e, msg) {
   toast(msg || `Logged ${e.label} · ${fmt(mgOf(e))} mg`, () => { del('entries', e.id); bump(); commit(); });
 }
 function addPills(n) { addEntry({ kind: 'pill', count: n, mgEach: S.settings.pillMg, label: 'Caffeine pill' }, `−${n} · ${fmt(n * S.settings.pillMg)} mg logged`); }
-function addDrink(id) { const d = S.drinks[id]; if (!d) return; addEntry({ kind: 'drink', drinkId: id, mgEach: d.mg, price: d.price || null, label: drinkLabel(d) }); }
+function addDrink(id, ml) {
+  const d = S.drinks[id]; if (!d) return;
+  const z = ml !== undefined ? sizeOf(d, ml) : defaultSize(d);
+  addEntry({ kind: 'drink', drinkId: id, ml: z.ml, mgEach: z.mg, price: d.price || null, label: drinkLabel(d) }, `Logged ${drinkName(d)}${z.ml ? ' · ' + z.ml + ' mL' : ''} · ${z.mg} mg`);
+}
 
 /* ---------------- charts (hand-rolled SVG) ---------------- */
 const CHARTS = {};
@@ -380,7 +469,7 @@ function heatmap(el) {
     for (let d = 0; d < 7; d++) {
       const k = addDays(wk, d); if (k > tk) continue;
       const v = dayVal(k).mg, r = v / lim;
-      const fill = k < first ? 'transparent' : v === 0 ? 'var(--card2)' : r > 1 ? 'var(--warn)' : `rgba(200,240,49,${(.18 + .82 * Math.min(1, r)).toFixed(2)})`;
+      const fill = k < first ? 'transparent' : v === 0 ? 'var(--card2)' : r > 1 ? 'var(--warn)' : `rgba(203,166,247,${(.2 + .8 * Math.min(1, r)).toFixed(2)})`;
       cells += `<rect data-k="${k}" x="${lw + w * (cs + gap)}" y="${16 + d * (cs + gap)}" width="${cs}" height="${cs}" rx="3" fill="${fill}" stroke="${k === tk ? 'var(--ink)' : k < first ? 'var(--line)' : 'none'}" stroke-width="${k === tk ? 1.4 : 1}"/>`;
     }
   }
@@ -426,15 +515,19 @@ VIEWS.today = () => {
         </div></section>`;
     },
     quick: () => {
-      const tiles = S.layout.quick.map(id => S.drinks[id]).filter(d => d && !d.del).map(d => `
-        <button class="tile" data-act="quick-drink" data-id="${d.id}">
-          <div><div class="b">${esc(d.brand)}</div><div class="s">${esc(d.name)}${d.ml ? ' · ' + d.ml + ' mL' : ''}</div></div>
-          <div class="mg">${d.mg}<small>mg</small></div></button>`).join('');
+      const tiles = quickList().map(id => S.drinks[id]).map(d => {
+        const z = defaultSize(d), multi = d.sizes.length > 1;
+        return `<div class="tile ${tintOf(d.brand)}" data-id="${d.id}">
+          <button class="tile-main" data-act="quick-drink" data-id="${d.id}">
+            <span class="t-brand">${esc(d.brand)}</span><span class="t-name">${esc(drinkName(d))}</span>
+            <span class="t-mg">${z.mg}<small>mg</small></span></button>
+          <button class="size-chip ${multi ? 'multi' : ''}" data-act="cycle-size" data-id="${d.id}" ${multi ? '' : 'tabindex="-1"'}>${fmtMl(z.ml)}</button></div>`;
+      }).join('');
       return `<section class="card" data-id="quick">${handle('quick')}
-        <div class="card-h"><h3>Quick add</h3><span class="side">${ui.arrange ? 'drag tiles to reorder' : 'tap to log'}</span></div>
+        <div class="card-h"><h3>Quick add</h3><button class="side" data-act="rank">${ui.arrange ? 'drag tiles ↕' : S.layout.autoRank ? 'most drunk first ⚙' : 'reorder ⚙'}</button></div>
         <div class="pillrow">
-          ${[1, 2, 3].map(n => `<button class="pbtn" data-act="quick-pill" data-n="${n}"><span class="n">−${n}</span><span class="m">${n * st.pillMg} MG</span></button>`).join('')}
-          <button class="pbtn alt" data-act="add" data-kind="pill"><span class="n">−n</span><span class="m">CUSTOM</span></button>
+          ${[1, 2, 3].map(n => `<button class="pbtn" data-act="quick-pill" data-n="${n}"><span class="n">−${n}</span><span class="m">${n * st.pillMg} mg</span></button>`).join('')}
+          <button class="pbtn alt" data-act="add" data-kind="pill"><span class="n">−n</span><span class="m">custom</span></button>
         </div>
         <div class="tiles" id="quick-tiles">${tiles}
           <button class="tile other" data-act="add" data-kind="drink" data-static="1"><span class="plus">+</span><span class="s">Other drink<br>or custom</span></button>
@@ -455,8 +548,8 @@ VIEWS.today = () => {
       const pct = Math.max(0, Math.min(1, s.left / st.bottleSize));
       return `<section class="card" data-id="stock">${handle('stock')}
         <div class="card-h"><h3>Pill bottle</h3><button class="side" data-act="nav" data-view="pills">details →</button></div>
-        <div style="display:flex;align-items:baseline;gap:10px"><span style="font:400 48px/1 var(--serif)">${s.left}</span><span class="muted mono" style="font-size:12px">of ${st.bottleSize} left</span>
-        <span class="mono ink2" style="margin-left:auto;font-size:12px;text-align:right">${ro && ro.date ? 'empty ≈ ' + fmtDayShort(dayKey(ro.date)) : ''}</span></div>
+        <div style="display:flex;align-items:baseline;gap:10px"><span style="font:900 46px/1 var(--font)">${s.left}</span><span class="muted" style="font-size:14px;font-weight:800">of ${st.bottleSize} left</span>
+        <span class="ink2" style="margin-left:auto;font-size:13.5px;font-weight:800;text-align:right">${ro && ro.date ? 'empty ≈ ' + fmtDayShort(dayKey(ro.date)) : ''}</span></div>
         <div class="gauge" style="margin-top:12px"><i style="width:${pct * 100}%"></i></div></section>`;
     },
   };
@@ -468,9 +561,10 @@ VIEWS.today = () => {
 
 function rowHTML(e) {
   const m = mgOf(e);
+  const sub = [e.kind === 'drink' && e.ml ? e.ml + ' mL' : '', e.note].filter(Boolean).join(' · ');
   const lbl = e.kind === 'pill' ? `<span class="tag">−${e.count}</span>${e.count === 1 ? 'Pill' : 'Pills'}` : `${e.count > 1 ? `<span class="tag d">×${e.count}</span>` : ''}${esc(e.label)}`;
   return `<button class="row" data-act="edit" data-id="${e.id}"><span class="t">${fmtTime(e.ts)}</span>
-    <span class="l">${lbl}${e.note ? `<small>${esc(e.note)}</small>` : ''}</span><span class="mg">${fmt(m)}<small>mg</small></span></button>`;
+    <span class="l">${lbl}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="mg">${fmt(m)}<small>mg</small></span></button>`;
 }
 const insHTML = i => `<div class="in ${i.tone}"><div><div class="tt">${esc(i.t)}</div><div class="bb">${esc(i.b)}</div></div></div>`;
 
@@ -508,7 +602,7 @@ VIEWS.stats = () => {
   for (const e of data().es) { const k = dayKey(e.ts); if (k >= s.keys[0] && k <= end) hours[new Date(e.ts).getHours()] += mgOf(e); }
   const hv = hours.map(x => x / (s.days || 1));
   const hl = hours.map((_, h) => h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? h + 'a' : (h - 12) + 'p');
-  CHARTS.hours = el => barChart(el, { vals: hv, labels: hl, color: () => 'var(--ink2)', tip: i => `${hl[i]}–${hl[(i + 1) % 24]} · avg ${fmt(hv[i])} mg/day`, defaultTip: 'avg mg per day by hour' });
+  CHARTS.hours = el => barChart(el, { vals: hv, labels: hl, color: () => 'var(--blue)', tip: i => `${hl[i]}–${hl[(i + 1) % 24]} · avg ${fmt(hv[i])} mg/day`, defaultTip: 'avg mg per day by hour' });
   // weekday
   const wd = Array(7).fill(0), wc = Array(7).fill(0);
   for (const k of s.keys) { const d = (keyToDate(k).getDay() + 6) % 7; wd[d] += dayVal(k).mg; wc[d]++; }
@@ -517,7 +611,7 @@ VIEWS.stats = () => {
   // weekly totals (12 weeks)
   const wk0 = weekStart(tk), wks = Array.from({ length: 12 }, (_, i) => addDays(wk0, -(11 - i) * 7));
   const wkv = wks.map(w => rangeKeys(w, addDays(w, 6)).reduce((a, k) => a + dayVal(k).mg, 0));
-  CHARTS.weekly = el => barChart(el, { vals: wkv, labels: wks.map(fmtDayShort), color: (v, i) => i === 11 ? 'var(--acc)' : 'var(--ink2)', dim: i => addDays(wks[i], 6) < first, tip: i => `Week of ${fmtDayShort(wks[i])} · ${fmt(wkv[i])} mg · ${fmt(wkv[i] / 7)}/day`, defaultTip: 'mg per week (Mon–Sun)' });
+  CHARTS.weekly = el => barChart(el, { vals: wkv, labels: wks.map(fmtDayShort), color: (v, i) => i === 11 ? 'var(--acc)' : 'var(--lavender)', dim: i => addDays(wks[i], 6) < first, tip: i => `Week of ${fmtDayShort(wks[i])} · ${fmt(wkv[i])} mg · ${fmt(wkv[i] / 7)}/day`, defaultTip: 'mg per week (Mon–Sun)' });
   CHARTS.heat = heatmap;
 
   // by source
@@ -553,12 +647,12 @@ VIEWS.stats = () => {
 
     <section class="card"><div class="card-h"><h3>Calendar</h3><span class="readout"></span></div>
       <div class="chart" data-chart="heat"></div>
-      <div class="legend"><span><i style="background:var(--card2)"></i>none</span><span><i style="background:rgba(200,240,49,.4)"></i>low</span><span><i style="background:var(--acc)"></i>near limit</span><span><i style="background:var(--warn)"></i>over</span></div></section>
+      <div class="legend"><span><i style="background:var(--card2)"></i>none</span><span><i style="background:rgba(203,166,247,.4)"></i>low</span><span><i style="background:var(--acc)"></i>near limit</span><span><i style="background:var(--warn)"></i>over</span></div></section>
 
     <section class="card"><div class="card-h"><h3>Pills vs drinks</h3><span class="side">${fmt(s.mg ? s.pillMg / s.mg * 100 : 0)}% pills</span></div>
-      <div class="split"><i style="width:${s.mg ? s.pillMg / s.mg * 100 : 0}%;background:var(--acc)"></i><i style="flex:1;background:var(--ink2)"></i></div>
-      <div class="legend" style="margin:0 0 14px"><span><i style="background:var(--acc)"></i>pills ${fmt(s.pillMg)} mg</span><span><i style="background:var(--ink2)"></i>drinks ${fmt(s.drinkMg)} mg</span></div>
-      <table class="tbl">${srcRows.map(([k, r]) => `<tr><td>${esc(k)}<div class="bar-mini" style="width:${r.mg / srcMax * 100}%;${k === 'Caffeine pills' ? '' : 'background:var(--ink2)'}"></div></td><td class="r">${r.n}× · ${fmt(r.mg)} mg</td></tr>`).join('') || '<tr><td class="muted">No data in range</td></tr>'}</table></section>
+      <div class="split"><i style="width:${s.mg ? s.pillMg / s.mg * 100 : 0}%;background:var(--acc)"></i><i style="flex:1;background:var(--peach)"></i></div>
+      <div class="legend" style="margin:0 0 14px"><span><i style="background:var(--acc)"></i>pills ${fmt(s.pillMg)} mg</span><span><i style="background:var(--peach)"></i>drinks ${fmt(s.drinkMg)} mg</span></div>
+      <table class="tbl">${srcRows.map(([k, r]) => `<tr><td>${esc(k)}<div class="bar-mini" style="width:${r.mg / srcMax * 100}%;${k === 'Caffeine pills' ? '' : 'background:var(--peach)'}"></div></td><td class="r">${r.n}× · ${fmt(r.mg)} mg</td></tr>`).join('') || '<tr><td class="muted">No data in range</td></tr>'}</table></section>
 
     <section class="card"><div class="card-h"><h3>Pills per day</h3><span class="readout"></span></div><div class="chart" data-chart="pills" data-h="140"></div></section>
 
@@ -582,7 +676,7 @@ VIEWS.stats = () => {
 
     <section class="card span2"><div class="card-h"><h3>Good to know</h3></div><ul class="facts">
       <li><b>400<small> mg</small></b><span>Health Canada’s daily max for adults, from all sources combined (coffee, tea, pop, pills, energy drinks).</span></li>
-      <li><b>180<small> mg</small></b><span>Max caffeine allowed in one energy-drink serving in Canada — why Reign, Ghost and Celsius here have less than the US cans.</span></li>
+      <li><b>180<small> mg</small></b><span>Max caffeine allowed in one energy-drink serving in Canada — why Reign, Ghost and Bang here have less caffeine than the US cans.</span></li>
       <li><b>~5<small> h</small></b><span>Typical half-life. It varies a lot person to person (roughly 2–10 h), so adjust it in More if the sleep estimates feel off.</span></li>
       <li><b>45<small> min</small></b><span>Roughly how long until a dose peaks in your blood — the curve on Today models this.</span></li>
       <li><b>6<small> h</small></b><span>Caffeine taken 6 hours before bed still measurably cut sleep in a controlled study (Drake et al., 2013).</span></li>
@@ -651,19 +745,16 @@ VIEWS.more = () => {
     ${num('bottleSize', 'Pills per bottle')}
     ${num('bottlePrice', 'Bottle price ($)', 'Optional — for cost tracking', 0.01)}
   </section>
-  <section class="card"><div class="card-h"><h3>Drinks</h3><button class="side" data-act="drink-new">+ new</button></div>
-    <p class="muted" style="font-size:12.5px;margin:-4px 0 6px">★ = shows in Quick add. Canadian-can values.</p>
-    <div>${liveDrinks().map(d => `<div class="drink-row"><button class="star ${S.layout.quick.includes(d.id) ? 'on' : ''}" data-act="star" data-id="${d.id}">★</button>
-      <div><div style="font-weight:600;font-size:14px">${esc(d.brand)} <span class="ink2" style="font-weight:500">${esc(d.name)}</span></div><div class="mono muted" style="font-size:11px">${d.ml ? d.ml + ' mL · ' : ''}${d.price ? money(d.price) : 'no price'}</div></div>
-      <div style="font:400 20px var(--serif)">${d.mg}<small class="mono muted" style="font-size:10px"> mg</small></div>
-      <button class="small-btn" data-act="drink-edit" data-id="${d.id}">Edit</button></div>`).join('')}</div>
+  <section class="card"><div class="card-h"><h3>Drinks</h3><span class="side">${liveDrinks().length} drinks</span></div>
+    <p class="help" style="margin:-4px 0 4px">${S.layout.fav.length} favourites · ${S.layout.quick.length} in Quick add. Values are from Canadian cans. Tap any drink to fix its caffeine or add sizes.</p>
+    <div class="btns"><button class="btn pri" data-act="library">Browse & edit drinks</button><button class="btn" data-act="rank">Quick add order</button><button class="btn" data-act="drink-new">+ New drink</button></div>
   </section>
   <section class="card"><div class="card-h"><h3>Your data</h3></div>
     <div class="btns" style="margin-top:0"><button class="btn" data-act="export-json">Backup (.json)</button><button class="btn" data-act="import-json">Restore backup</button><button class="btn" data-act="export-csv">Export CSV</button><button class="btn" data-act="import">Import Keep note</button></div>
     <p class="muted" style="font-size:12.5px;margin:14px 0 0">${data().es.length} entries · restoring merges, it never deletes newer data.</p>
     <div class="btns"><button class="btn danger" data-act="wipe">${ui.wipeArmed ? 'Tap again to delete ALL entries' : 'Delete all entries…'}</button></div>
   </section>
-  <section class="card"><div class="card-h"><h3>About</h3></div><p class="help" style="margin:0">Dose v1 · works fully offline once opened. Drink values from Canadian product labels (Nov 2026) — edit any that don’t match your can. Estimates of caffeine in your system are a model, not a measurement.</p></section>
+  <section class="card"><div class="card-h"><h3>About</h3></div><p class="help" style="margin:0">Dose v2 · works fully offline once opened. Drink values from Canadian product labels (Nov 2026) — edit any that don’t match your can. Estimates of caffeine in your system are a model, not a measurement.</p></section>
   </div>`;
 };
 
@@ -723,11 +814,12 @@ function bindSortables() {
 
 /* ---------------- sheet / toast ---------------- */
 function openSheet(html, onMount) {
-  const w = $('#sheet'); $('.sheet-body', w).innerHTML = html; w.hidden = false; ui.sheet = true; $('#toast').hidden = true;
+  const w = $('#sheet'); const ob = $('.sheet-body', w), body = ob.cloneNode(false); ob.replaceWith(body); // drop old listeners
+  body.innerHTML = html; w.hidden = false; ui.sheet = true; $('#toast').hidden = true; $('.sheet', w).scrollTop = 0;
   document.body.style.overflow = 'hidden';
-  onMount && onMount($('.sheet-body', w));
+  onMount && onMount(body);
 }
-function closeSheet() { $('#sheet').hidden = true; ui.sheet = false; document.body.style.overflow = ''; }
+function closeSheet() { const was = ui.sheet; $('#sheet').hidden = true; ui.sheet = false; document.body.style.overflow = ''; if (was) render(); }
 let toastT;
 function toast(msg, undo) {
   const t = $('#toast'); $('.toast-msg', t).textContent = msg; const b = $('.toast-btn', t);
@@ -736,39 +828,89 @@ function toast(msg, undo) {
   clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undo ? 5000 : 2800);
 }
 
+/* ---------------- drink picker (shared by Add entry + Library) ---------------- */
+function filteredDrinks(ps) {
+  let list = liveDrinks();
+  if (ps.filter === 'fav') list = list.filter(d => S.layout.fav.includes(d.id));
+  else if (ps.filter === 'zero') list = list.filter(d => d.sugar === 'zero');
+  else if (ps.filter === 'full') list = list.filter(d => d.sugar !== 'zero');
+  else if (ps.filter.startsWith('b:')) list = list.filter(d => d.brand === ps.filter.slice(2));
+  const q = norm(ps.q || '');
+  if (q) { const ws = q.split(' '); list = liveDrinks().filter(d => { const t = norm(drinkLabel(d) + ' ' + SUGAR_LABEL[d.sugar]); return ws.every(w => t.includes(w)); }); }
+  return list;
+}
+function filterChips(ps) {
+  const brands = [...new Set(liveDrinks().map(d => d.brand))];
+  const chips = [['fav', '♥ Favourites'], ['all', 'All'], ['zero', 'Zero sugar'], ['full', 'Sugar'], ...brands.map(b => ['b:' + b, b])];
+  return chips.map(([v, l]) => `<button class="fchip ${ps.filter === v && !ps.q ? 'on' : ''}" data-filter="${esc(v)}">${esc(l)}</button>`).join('');
+}
+function groupedHTML(list, rowFn) {
+  const groups = {}; list.forEach(d => (groups[d.brand] = groups[d.brand] || []).push(d));
+  return Object.entries(groups).map(([b, ds]) => `<div class="dgroup ${tintOf(b)}"><h5>${esc(b)} <span style="color:var(--ov1)">${ds.length}</span></h5>${ds.map(rowFn).join('')}</div>`).join('')
+    || '<div class="empty">No drinks match. Try “All”, or make it with + New drink.</div>';
+}
+const sugarBadge = d => `<span class="sug ${d.sugar}">${SUGAR_LABEL[d.sugar] || ''}</span>`;
+function sizeBtns(d, selMl, attr) {
+  return d.sizes.map(z => `<button class="szb ${selMl !== undefined && (z.ml || null) === (selMl || null) ? 'on' : ''}" ${attr}="${d.id}" data-ml="${z.ml || ''}"><span class="ml">${fmtMl(z.ml)}</span><span class="mg">${z.mg}<small>mg</small></span></button>`).join('');
+}
+function pickerTop(ps) {
+  return `<input class="inp" data-q type="search" placeholder="Search drinks, e.g. “mango” or “reign”" value="${esc(ps.q)}" autocomplete="off">
+    <div class="filters">${filterChips(ps)}</div>`;
+}
+function wirePicker(root, ps, redrawList) {
+  root.addEventListener('input', ev => { if (ev.target.matches('[data-q]')) { ps.q = ev.target.value; redrawList(); root.querySelector('.filters').innerHTML = filterChips(ps); } });
+  root.addEventListener('click', ev => {
+    const fc = ev.target.closest('[data-filter]'); if (!fc) return;
+    ps.filter = fc.dataset.filter; ps.q = ''; const qi = root.querySelector('[data-q]'); if (qi) qi.value = '';
+    root.querySelector('.filters').innerHTML = filterChips(ps); redrawList();
+  });
+}
+
 /* ---------------- entry sheet ---------------- */
 function entrySheet(e, kind) {
   const isNew = !e; const st = S.settings;
-  const f = e ? { ...e } : { kind: kind || 'pill', count: 1, ts: now(), mgEach: st.pillMg, drinkId: S.layout.quick[0] || 'monster', label: '', note: '' };
-  if (isNew && f.kind === 'drink') { const d = S.drinks[f.drinkId]; f.mgEach = d ? d.mg : 0; }
-  const drinks = liveDrinks();
-  const draw = () => {
-    const total = Math.round((Number(f.count) || 0) * (Number(f.mgEach) || 0));
-    return `<h2>${isNew ? 'Add entry' : 'Edit entry'}</h2>
-    <div class="seg" style="margin-bottom:16px">${['pill', 'drink', 'custom'].map(k => `<button class="${f.kind === k ? 'on' : ''}" data-k="${k}">${k === 'pill' ? 'Pills' : k === 'drink' ? 'Drink' : 'Custom'}</button>`).join('')}</div>
-    ${f.kind === 'drink' ? `<div class="field"><span>Drink</span><div class="pick">${drinks.map(d => `<button class="${f.drinkId === d.id ? 'on' : ''}" data-drink="${d.id}"><div class="b">${esc(d.brand)}</div><div class="s">${esc(d.name)} · ${d.mg} mg</div></button>`).join('')}</div></div>` : ''}
+  const first = S.drinks[quickList()[0]] || liveDrinks()[0];
+  const f = e ? { ...e } : { kind: kind || 'pill', count: 1, ts: now(), mgEach: st.pillMg, drinkId: first.id, ml: defaultSize(first).ml, label: '', note: '' };
+  if (isNew && f.kind === 'drink') f.mgEach = defaultSize(first).mg;
+  const ps = { q: '', filter: S.layout.fav.length ? 'fav' : 'all' };
+  const sel = () => S.drinks[f.drinkId];
+  const listHTML = () => groupedHTML(filteredDrinks(ps), d => `<div class="drow ${f.drinkId === d.id ? 'sel' : ''}">
+      <div class="drow-top"><div class="drow-name">${esc(drinkName(d))}</div>${sugarBadge(d)}</div>
+      <div class="dsizes">${sizeBtns(d, f.drinkId === d.id ? f.ml : undefined, 'data-pick')}</div></div>`);
+  const totalTxt = () => `= <b>${fmt((Number(f.count) || 0) * (Number(f.mgEach) || 0))} mg</b>${f.kind === 'pill' ? ` · logged as −${f.count}` : f.kind === 'drink' && sel() ? ` · ${esc(drinkName(sel()))}${f.ml ? ' · ' + f.ml + ' mL' : ''}` : ''}`;
+  const draw = () => `<h2>${isNew ? 'Add entry' : 'Edit entry'}</h2>
+    <div class="seg" style="margin-bottom:14px">${['pill', 'drink', 'custom'].map(k => `<button class="${f.kind === k ? 'on' : ''}" data-k="${k}">${k === 'pill' ? 'Pills' : k === 'drink' ? 'Drink' : 'Custom'}</button>`).join('')}</div>
+    ${f.kind === 'drink' ? `<div class="field"><span>Pick a drink & size</span>${pickerTop(ps)}
+      <div class="dlist" style="max-height:44vh;overflow-y:auto;overflow-x:hidden;padding-right:2px">${listHTML()}</div></div>` : ''}
     ${f.kind === 'custom' ? `<label class="field"><span>What</span><input class="inp" data-f="label" value="${esc(f.label)}" placeholder="e.g. Tim Hortons large coffee"></label>` : ''}
     <div class="two">
       <label class="field"><span>${f.kind === 'pill' ? 'Pills' : 'How many'}</span><div class="stepper"><button data-step="-1">−</button><input data-f="count" type="number" inputmode="decimal" step="0.5" min="0" value="${f.count}"><button data-step="1">+</button></div></label>
       <label class="field"><span>mg each</span><input class="inp" data-f="mgEach" type="number" inputmode="numeric" value="${f.mgEach ?? ''}"></label>
     </div>
-    <div class="preview-total">= ${fmt(total)} mg${f.kind === 'pill' ? ` · logged as −${f.count}` : ''}</div>
+    <div class="preview-total">${totalTxt()}</div>
     <label class="field"><span>When</span><input class="inp" data-f="ts" type="datetime-local" value="${toLocalInput(f.ts)}"></label>
     <label class="field"><span>Note (optional)</span><input class="inp" data-f="note" value="${esc(f.note || '')}" placeholder="before gym, studying…"></label>
     <div class="btns"><button class="btn pri" data-save style="flex:1">${isNew ? 'Log it' : 'Save'}</button>${isNew ? '' : '<button class="btn danger" data-del>Delete</button>'}<button class="btn" data-act="close-sheet">Cancel</button></div>`;
-  };
-  const mount = root => {
-    root.innerHTML = draw();
+  let root;
+  const redrawList = () => { const l = root.querySelector('.dlist'); if (l) { const y = l.scrollTop; l.innerHTML = listHTML(); l.scrollTop = y; } };
+  const refreshTotals = () => { root.querySelector('.preview-total').innerHTML = totalTxt(); };
+  const mount = r => {
+    root = r; root.innerHTML = draw();
+    if (!root._wired) { root._wired = true; wirePicker(root, ps, redrawList); }
     root.onclick = ev => {
-      const k = ev.target.closest('[data-k]'); if (k) { f.kind = k.dataset.k; if (f.kind === 'pill') f.mgEach = st.pillMg; if (f.kind === 'drink') { const d = S.drinks[f.drinkId] || drinks[0]; f.drinkId = d.id; f.mgEach = d.mg; } return mount(root); }
-      const dr = ev.target.closest('[data-drink]'); if (dr) { f.drinkId = dr.dataset.drink; f.mgEach = S.drinks[f.drinkId].mg; return mount(root); }
-      const sp = ev.target.closest('[data-step]'); if (sp) { f.count = Math.max(0, (Number(f.count) || 0) + Number(sp.dataset.step)); return mount(root); }
+      const k = ev.target.closest('[data-k]'); if (k) { f.kind = k.dataset.k; if (f.kind === 'pill') f.mgEach = st.pillMg; if (f.kind === 'drink') { const d = sel() || first; f.drinkId = d.id; const z = defaultSize(d); f.ml = z.ml; f.mgEach = z.mg; } return mount(root); }
+      const pk = ev.target.closest('[data-pick]'); if (pk) {
+        const d = S.drinks[pk.dataset.pick], z = sizeOf(d, Number(pk.dataset.ml) || null);
+        f.drinkId = d.id; f.ml = z.ml; f.mgEach = z.mg;
+        root.querySelector('[data-f="mgEach"]').value = z.mg; redrawList(); refreshTotals(); return;
+      }
+      const sp = ev.target.closest('[data-step]'); if (sp) { f.count = Math.max(0, (Number(f.count) || 0) + Number(sp.dataset.step)); root.querySelector('[data-f="count"]').value = f.count; refreshTotals(); return; }
       if (ev.target.closest('[data-save]')) {
         if (!(Number(f.count) > 0)) return toast('Amount must be more than 0');
         const rec = { ...(e || { id: uid() }), kind: f.kind, count: Number(f.count), mgEach: Number(f.mgEach) || 0, ts: f.ts, note: (f.note || '').trim() };
-        if (f.kind === 'pill') { rec.label = 'Caffeine pill'; delete rec.drinkId; }
-        else if (f.kind === 'drink') { const d = S.drinks[f.drinkId]; rec.drinkId = d.id; rec.label = drinkLabel(d); if (isNew || e.drinkId !== d.id) rec.price = d.price || null; }
-        else { rec.label = (f.label || '').trim() || 'Custom'; delete rec.drinkId; }
+        if (f.kind === 'pill') { rec.label = 'Caffeine pill'; delete rec.drinkId; delete rec.ml; }
+        else if (f.kind === 'drink') { const d = sel(); rec.drinkId = d.id; rec.ml = f.ml || null; rec.label = drinkLabel(d); if (isNew || e.drinkId !== d.id) rec.price = d.price || null; if (f.ml) setLayout('sz', { ...S.layout.sz, [d.id]: f.ml }); }
+        else { rec.label = (f.label || '').trim() || 'Custom'; delete rec.drinkId; delete rec.ml; }
         if (rec.approx && e && rec.ts !== e.ts) { rec.approx = false; rec.note = rec.note.replace('imported · time approx', '').trim(); }
         put('entries', rec); bump(); closeSheet(); commit();
         toast(isNew ? `Logged · ${fmt(mgOf(rec))} mg` : 'Saved');
@@ -780,14 +922,137 @@ function entrySheet(e, kind) {
       const k = ev.target.dataset.f; if (!k) return;
       if (k === 'ts') { const v = new Date(ev.target.value).getTime(); if (!isNaN(v)) f.ts = v; }
       else f[k] = ev.target.value;
-      const pt = root.querySelector('.preview-total');
-      if (pt) pt.textContent = `= ${fmt((Number(f.count) || 0) * (Number(f.mgEach) || 0))} mg${f.kind === 'pill' ? ` · logged as −${f.count}` : ''}`;
+      refreshTotals();
+    };
+  };
+  openSheet('', mount);
+}
+
+/* ---------------- drink library ---------------- */
+function librarySheet() {
+  const ps = { q: '', filter: 'all' };
+  let root;
+  const listHTML = () => groupedHTML(filteredDrinks(ps), d => {
+    const fav = S.layout.fav.includes(d.id), pin = S.layout.quick.includes(d.id);
+    return `<div class="drow">
+      <div class="drow-top"><button class="drow-name" style="text-align:left" data-edit="${d.id}">${esc(drinkName(d))}<small>${SUGAR_LABEL[d.sugar]}${d.price ? ' · ' + money(d.price) : ''}${d.cat ? '' : ' · edited'}</small></button>
+        <button class="icon-btn heart ${fav ? 'on' : ''}" data-fav="${d.id}" aria-label="Favourite">${fav ? '♥' : '♡'}</button>
+        <button class="icon-btn pin ${pin ? 'on' : ''}" data-pin="${d.id}" aria-label="Quick add">⚡</button></div>
+      <div class="dsizes">${d.sizes.map(z => `<span class="szb"><span class="ml">${fmtMl(z.ml)}</span><span class="mg">${z.mg}<small>mg</small></span></span>`).join('')}</div>
+      ${d.note ? `<div class="muted" style="font-size:12.5px;font-weight:700;margin-top:8px">${esc(d.note)}</div>` : ''}</div>`;
+  });
+  const redrawList = () => { const l = root.querySelector('.dlist'); if (l) l.innerHTML = listHTML(); };
+  openSheet(`<h2>Drinks</h2>
+    <p class="help" style="margin:-6px 0 10px">♥ = favourite (shown first when logging) · ⚡ = on Quick add. Tap a name to edit caffeine, sizes or price.</p>
+    <div class="btns" style="margin:0 0 12px"><button class="btn pri" data-new style="flex:1">+ New drink</button><button class="btn" data-act="rank">Quick add order</button></div>
+    ${pickerTop(ps)}<div class="dlist"></div>`, r => {
+    root = r; redrawList(); wirePicker(root, ps, redrawList);
+    root.onclick = ev => {
+      const fv = ev.target.closest('[data-fav]'); if (fv) { const id = fv.dataset.fav, a = S.layout.fav; setLayout('fav', a.includes(id) ? a.filter(x => x !== id) : [...a, id]); commit(true); redrawList(); return; }
+      const pn = ev.target.closest('[data-pin]'); if (pn) { const id = pn.dataset.pin, a = S.layout.quick, on = a.includes(id); setLayout('quick', on ? a.filter(x => x !== id) : [...a, id]); commit(true); redrawList(); toast(on ? 'Removed from Quick add' : 'Added to Quick add'); return; }
+      const ed = ev.target.closest('[data-edit]'); if (ed) return drinkSheet(S.drinks[ed.dataset.edit], librarySheet);
+      if (ev.target.closest('[data-new]')) return drinkSheet(null, librarySheet);
+    };
+  });
+}
+
+/* ---------------- quick add order ---------------- */
+function rankSheet() {
+  let root;
+  const draw = () => {
+    const auto = S.layout.autoRank, ids = quickList(), c = drinkCounts();
+    return `<h2>Quick add order</h2>
+    <button class="toggle" data-auto style="width:100%;text-align:left"><div>Most drunk first<small>Sorts by how often you've logged each drink. Turn off to set your own order.</small></div><span class="sw ${auto ? 'on' : ''}"></span></button>
+    <div class="rank">${ids.map((id, i) => { const d = S.drinks[id], z = defaultSize(d); return `<div class="rank-row">
+      <span class="n">${i + 1}</span><div class="nm">${esc(drinkName(d))}<small>${esc(d.brand)} · ${fmtMl(z.ml)} · ${c[id] || 0}× logged</small></div>
+      <button class="icon-btn" data-up="${i}" ${auto || i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
+      <button class="icon-btn" data-down="${i}" ${auto || i === ids.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+      <button class="icon-btn" data-rm="${id}" aria-label="Remove">✕</button></div>`; }).join('') || '<div class="empty">Nothing on Quick add yet.</div>'}</div>
+    <div class="btns"><button class="btn pri" data-act="library" style="flex:1">+ Add drinks</button><button class="btn" data-act="close-sheet">Done</button></div>
+    <p class="muted" style="font-size:12.5px;font-weight:700;margin:12px 2px 0">Tip: on Today, tap Arrange and drag tiles around too.</p>`;
+  };
+  const move = (i, dir) => { const a = [...S.layout.quick]; const j = i + dir; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; setLayout('quick', a); commit(true); root.innerHTML = draw(); };
+  openSheet('', r => {
+    root = r; root.innerHTML = draw();
+    root.onclick = ev => {
+      if (ev.target.closest('[data-auto]')) { setLayout('autoRank', !S.layout.autoRank); commit(true); root.innerHTML = draw(); return; }
+      const up = ev.target.closest('[data-up]'); if (up) return move(+up.dataset.up, -1);
+      const dn = ev.target.closest('[data-down]'); if (dn) return move(+dn.dataset.down, 1);
+      const rm = ev.target.closest('[data-rm]'); if (rm) { setLayout('quick', S.layout.quick.filter(x => x !== rm.dataset.rm)); commit(true); root.innerHTML = draw(); }
+    };
+  });
+}
+
+/* ---------------- drink editor ---------------- */
+function drinkSheet(d, back) {
+  const isNew = !d;
+  const f = d ? JSON.parse(JSON.stringify(d)) : { id: 'd-' + uid(), brand: '', line: '', flavor: '', sugar: 'zero', sizes: [{ ml: 473, mg: '' }], price: '', note: '', order: 80 };
+  let fav = isNew ? true : S.layout.fav.includes(f.id), pin = isNew ? true : S.layout.quick.includes(f.id);
+  const brands = [...new Set(liveDrinks().map(x => x.brand))];
+  let root;
+  const sizesHTML = () => f.sizes.map((z, i) => `<div class="size-row">
+      <div class="unit-wrap" data-u="mL"><input class="inp" type="number" inputmode="numeric" placeholder="size" data-zml="${i}" value="${z.ml ?? ''}"></div>
+      <div class="unit-wrap" data-u="mg"><input class="inp" type="number" inputmode="numeric" placeholder="caffeine" data-zmg="${i}" value="${z.mg ?? ''}"></div>
+      <button class="icon-btn" data-zrm="${i}" ${f.sizes.length === 1 ? 'disabled' : ''} aria-label="Remove size">✕</button></div>`).join('');
+  const draw = () => `<h2>${isNew ? 'New drink' : 'Edit drink'}</h2>
+    <div class="field"><span>Brand</span><div class="brand-chips" style="margin-bottom:8px">${brands.map(b => `<button class="fchip ${f.brand === b ? 'on' : ''}" data-brand="${esc(b)}">${esc(b)}</button>`).join('')}</div>
+      <input class="inp" data-f="brand" value="${esc(f.brand)}" placeholder="or type a new brand"></div>
+    <div class="two"><label class="field"><span>Line (optional)</span><input class="inp" data-f="line" value="${esc(f.line)}" placeholder="Ultra, Java…"></label>
+      <label class="field"><span>Flavour</span><input class="inp" data-f="flavor" value="${esc(f.flavor)}" placeholder="Mango Loco"></label></div>
+    <div class="field"><span>Sugar</span><div class="seg">${Object.entries(SUGAR_LABEL).map(([k, l]) => `<button class="${f.sugar === k ? 'on' : ''}" data-sugar="${k}">${l}</button>`).join('')}</div></div>
+    <div class="field"><span>Sizes & caffeine</span><div class="size-rows">${sizesHTML()}</div>
+      <div class="presets">${SIZE_PRESETS.map(ml => `<button data-addsize="${ml}">+ ${ml} mL</button>`).join('')}<button data-addsize="0">+ one size</button></div>
+      <div class="muted" style="font-size:12.5px;font-weight:700">New sizes guess the caffeine from your first size — check the can.</div></div>
+    <div class="two"><label class="field"><span>Price per can ($)</span><input class="inp" data-f="price" type="number" inputmode="decimal" step="0.01" value="${f.price ?? ''}" placeholder="optional"></label>
+      <label class="field"><span>Note</span><input class="inp" data-f="note" value="${esc(f.note || '')}" placeholder="optional"></label></div>
+    <button class="toggle" data-tg="fav" style="width:100%;text-align:left"><div>♥ Favourite<small>Shown first when you log a drink</small></div><span class="sw ${fav ? 'on' : ''}"></span></button>
+    <button class="toggle" data-tg="pin" style="width:100%;text-align:left"><div>⚡ On Quick add<small>A one-tap tile on Today</small></div><span class="sw ${pin ? 'on' : ''}"></span></button>
+    <div class="btns"><button class="btn pri" data-save style="flex:1">Save</button>${isNew ? '' : '<button class="btn danger" data-del>Delete</button>'}<button class="btn" data-cancel>Cancel</button></div>`;
+  const done = () => back ? back() : closeSheet();
+  const mount = r => {
+    root = r; root.innerHTML = draw();
+    root.oninput = ev => {
+      const t = ev.target;
+      if (t.dataset.f) f[t.dataset.f] = t.value;
+      if (t.dataset.zml !== undefined) f.sizes[+t.dataset.zml].ml = t.value === '' ? null : Number(t.value);
+      if (t.dataset.zmg !== undefined) f.sizes[+t.dataset.zmg].mg = t.value === '' ? '' : Number(t.value);
+      if (t.dataset.f === 'brand') root.querySelectorAll('[data-brand]').forEach(b => b.classList.toggle('on', b.dataset.brand === t.value));
+    };
+    root.onclick = ev => {
+      const b = ev.target.closest('[data-brand]'); if (b) { f.brand = b.dataset.brand; root.querySelector('[data-f="brand"]').value = f.brand; root.querySelectorAll('[data-brand]').forEach(x => x.classList.toggle('on', x === b)); return; }
+      const sg = ev.target.closest('[data-sugar]'); if (sg) { f.sugar = sg.dataset.sugar; root.querySelectorAll('[data-sugar]').forEach(x => x.classList.toggle('on', x === sg)); return; }
+      const as = ev.target.closest('[data-addsize]'); if (as) {
+        const ml = Number(as.dataset.addsize) || null; const ref = f.sizes.find(z => z.ml && Number(z.mg) > 0);
+        const mg = ml && ref ? Math.round(ref.mg / ref.ml * ml) : '';
+        if (f.sizes.length === 1 && !f.sizes[0].mg && f.sizes[0].mg !== 0) f.sizes[0] = { ml, mg }; else f.sizes.push({ ml, mg });
+        f.sizes.sort((a, b) => (a.ml || 0) - (b.ml || 0));
+        root.querySelector('.size-rows').innerHTML = sizesHTML(); return;
+      }
+      const zr = ev.target.closest('[data-zrm]'); if (zr) { f.sizes.splice(+zr.dataset.zrm, 1); root.querySelector('.size-rows').innerHTML = sizesHTML(); return; }
+      const tg = ev.target.closest('[data-tg]'); if (tg) { if (tg.dataset.tg === 'fav') fav = !fav; else pin = !pin; tg.querySelector('.sw').classList.toggle('on'); return; }
+      if (ev.target.closest('[data-cancel]')) return done();
+      if (ev.target.closest('[data-save]')) {
+        const sizes = f.sizes.filter(z => z.mg !== '' && z.mg != null && !isNaN(z.mg)).map(z => ({ ml: z.ml || null, mg: Number(z.mg) }));
+        if (!f.brand.trim()) return toast('Pick or type a brand');
+        if (!f.flavor.trim() && !f.line.trim()) return toast('Add a flavour');
+        if (!sizes.length) return toast('Add at least one size with caffeine');
+        put('drinks', { ...f, brand: f.brand.trim(), line: f.line.trim(), flavor: f.flavor.trim(), sizes, price: f.price === '' || f.price == null ? null : Number(f.price), cat: isNew ? false : f.cat });
+        const L = S.layout;
+        setLayout('fav', fav ? [...new Set([...L.fav, f.id])] : L.fav.filter(x => x !== f.id));
+        setLayout('quick', pin ? [...new Set([...S.layout.quick, f.id])] : S.layout.quick.filter(x => x !== f.id));
+        bump(); commit(); done(); toast('Drink saved'); return;
+      }
+      if (ev.target.closest('[data-del]')) {
+        del('drinks', f.id); setLayout('quick', S.layout.quick.filter(x => x !== f.id)); setLayout('fav', S.layout.fav.filter(x => x !== f.id));
+        bump(); commit(); done(); toast('Drink removed (past logs keep their values)'); return;
+      }
     };
   };
   openSheet('', mount);
 }
 
 /* ---------------- import sheet ---------------- */
+const dmg = d => (d.sizes.find(x => x.ml === 473) || d.sizes[0]).mg;
 function importSheet() {
   let parsed = null; const mgFix = {};
   const draw = text => {
@@ -795,11 +1060,11 @@ function importSheet() {
     if (parsed) {
       const exist = parsed.items.filter(i => S.entries[i.id]).length;
       const fresh = parsed.items.filter(i => !S.entries[i.id]);
-      const tot = fresh.reduce((a, i) => a + (i.isPill ? i.count * S.settings.pillMg : i.drink ? i.count * i.drink.mg : i.count * (Number(mgFix[i.id]) || 0)), 0);
+      const tot = fresh.reduce((a, i) => a + (i.isPill ? i.count * S.settings.pillMg : i.drink ? i.count * dmg(i.drink) : i.count * (Number(mgFix[i.id]) || 0)), 0);
       prev = `<div class="preview-total">${plural(fresh.length, 'new entry', 'new entries')} · ${fmt(tot)} mg${exist ? ` · ${exist} already in the app (skipped)` : ''}</div>
       <div class="list" style="margin-bottom:14px">${fresh.map(i => `<div class="row" style="grid-template-columns:70px 1fr auto"><span class="t">${fmtDayShort(i.day)}</span>
         <span class="l">${i.isPill ? `<span class="tag">−${i.count}</span>Pills` : i.drink ? `${i.count > 1 ? `<span class="tag d">×${i.count}</span>` : ''}${esc(drinkLabel(i.drink))}<small>“${esc(i.text)}”</small>` : `<span class="warn">Unknown:</span> ${esc(i.text)}<small>enter mg each →</small>`}</span>
-        ${!i.isPill && !i.drink ? `<input class="inp" style="width:80px;height:36px" type="number" data-fix="${i.id}" value="${mgFix[i.id] ?? ''}" placeholder="mg">` : `<span class="mg">${fmt(i.isPill ? i.count * S.settings.pillMg : i.count * i.drink.mg)}<small>mg</small></span>`}</div>`).join('') || '<div class="empty">Nothing new to import.</div>'}</div>
+        ${!i.isPill && !i.drink ? `<input class="inp" style="width:80px;height:36px" type="number" data-fix="${i.id}" value="${mgFix[i.id] ?? ''}" placeholder="mg">` : `<span class="mg">${fmt(i.isPill ? i.count * S.settings.pillMg : i.count * dmg(i.drink))}<small>mg</small></span>`}</div>`).join('') || '<div class="empty">Nothing new to import.</div>'}</div>
       ${parsed.skipped.length ? `<p class="muted" style="font-size:12px">Ignored lines: ${parsed.skipped.map(esc).join(' · ')}</p>` : ''}
       ${fresh.length ? `<button class="btn pri block" data-go>Import ${plural(fresh.length, 'entry', 'entries')}</button>` : ''}`;
     }
@@ -822,31 +1087,6 @@ function importSheet() {
     };
   };
   openSheet('', mount);
-}
-
-/* ---------------- drink sheet ---------------- */
-function drinkSheet(d) {
-  const isNew = !d; const f = d ? { ...d } : { id: 'd-' + uid(), brand: '', name: '', ml: '', mg: '', price: '', order: 50 };
-  openSheet(`<h2>${isNew ? 'New drink' : 'Edit drink'}</h2>
-    <div class="two"><label class="field"><span>Brand</span><input class="inp" data-f="brand" value="${esc(f.brand)}" placeholder="Monster"></label>
-    <label class="field"><span>Name / flavour</span><input class="inp" data-f="name" value="${esc(f.name)}" placeholder="Ultra Paradise"></label></div>
-    <div class="two"><label class="field"><span>Caffeine (mg)</span><input class="inp" type="number" inputmode="numeric" data-f="mg" value="${f.mg ?? ''}"></label>
-    <label class="field"><span>Size (mL)</span><input class="inp" type="number" inputmode="numeric" data-f="ml" value="${f.ml ?? ''}"></label></div>
-    <label class="field"><span>Price ($, optional)</span><input class="inp" type="number" inputmode="decimal" step="0.01" data-f="price" value="${f.price ?? ''}"></label>
-    ${f.note ? `<p class="muted" style="font-size:12.5px;margin:-4px 0 14px">${esc(f.note)}</p>` : ''}
-    <div class="btns"><button class="btn pri" data-save style="flex:1">Save</button>${isNew ? '' : '<button class="btn danger" data-del>Delete</button>'}<button class="btn" data-act="close-sheet">Cancel</button></div>`,
-    root => {
-      root.oninput = ev => { const k = ev.target.dataset.f; if (k) f[k] = ev.target.value; };
-      root.onclick = ev => {
-        if (ev.target.closest('[data-save]')) {
-          if (!f.brand.trim() || !(Number(f.mg) >= 0) || f.mg === '') return toast('Brand and mg are required');
-          put('drinks', { ...f, brand: f.brand.trim(), name: f.name.trim(), mg: Number(f.mg), ml: f.ml ? Number(f.ml) : null, price: f.price === '' || f.price == null ? null : Number(f.price) });
-          if (isNew) setLayout('quick', [...S.layout.quick, f.id]);
-          closeSheet(); commit(); toast('Drink saved');
-        }
-        if (ev.target.closest('[data-del]')) { del('drinks', f.id); setLayout('quick', S.layout.quick.filter(x => x !== f.id)); closeSheet(); commit(); toast('Drink removed (past logs keep their values)'); }
-      };
-    });
 }
 
 /* ---------------- stock sheet ---------------- */
@@ -1006,7 +1246,14 @@ const ACT = {
   'new-bottle': () => { const n = S.settings.bottleSize; put('stock', { id: uid(), type: 'set', n, ts: now(), note: 'New bottle' }); bump(); commit(); toast(`New bottle · ${n} pills`); },
   'set-stock': () => stockSheet(),
   'del-stock': a => { const id = a.dataset.id; del('stock', id); bump(); commit(); toast('Removed', () => { put('stock', { ...S.stock[id], del: false }); bump(); commit(); }); },
-  star: a => { const id = a.dataset.id, q = S.layout.quick; setLayout('quick', q.includes(id) ? q.filter(x => x !== id) : [...q, id]); commit(); },
+  'cycle-size': a => {
+    if (ui.arrange) return;
+    const d = S.drinks[a.dataset.id]; if (!d || d.sizes.length < 2) return;
+    const cur = defaultSize(d), i = d.sizes.indexOf(cur), nx = d.sizes[(i + 1) % d.sizes.length];
+    setLayout('sz', { ...S.layout.sz, [d.id]: nx.ml }); commit(); toast(`${drinkName(d)}: ${fmtMl(nx.ml)} · ${nx.mg} mg`);
+  },
+  rank: () => { if (ui.arrange) return; rankSheet(); },
+  library: () => librarySheet(),
   'drink-edit': a => drinkSheet(S.drinks[a.dataset.id]),
   'drink-new': () => drinkSheet(null),
   'sync-setup': () => syncSheet(),
