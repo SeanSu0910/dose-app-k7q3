@@ -517,11 +517,11 @@ VIEWS.today = () => {
     quick: () => {
       const tiles = quickList().map(id => S.drinks[id]).map(d => {
         const z = defaultSize(d), multi = d.sizes.length > 1;
-        return `<div class="tile ${tintOf(d.brand)}" data-id="${d.id}">
-          <button class="tile-main" data-act="quick-drink" data-id="${d.id}">
-            <span class="t-brand">${esc(d.brand)}</span><span class="t-name">${esc(drinkName(d))}</span>
-            <span class="t-mg">${z.mg}<small>mg</small></span></button>
-          <button class="size-chip ${multi ? 'multi' : ''}" data-act="cycle-size" data-id="${d.id}" ${multi ? '' : 'tabindex="-1"'}>${fmtMl(z.ml)}</button></div>`;
+        return `<div class="tile ${tintOf(d.brand)}" data-id="${d.id}" data-act="quick-drink" role="button" tabindex="0">
+          <div class="tile-main">
+            <span class="t-brand">${esc(d.brand)}</span><span class="t-name">${esc(drinkName(d))}</span></div>
+          <div class="t-foot"><span class="t-mg">${z.mg}<small>mg</small></span>
+          <button class="size-chip ${multi ? 'multi' : ''}" data-act="cycle-size" data-id="${d.id}" ${multi ? '' : 'tabindex="-1"'}>${fmtMl(z.ml)}</button></div></div>`;
       }).join('');
       return `<section class="card" data-id="quick">${handle('quick')}
         <div class="card-h"><h3>Quick add</h3><button class="side" data-act="rank">${ui.arrange ? 'drag tiles ↕' : S.layout.autoRank ? 'most drunk first ⚙' : 'reorder ⚙'}</button></div>
