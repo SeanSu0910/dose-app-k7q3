@@ -511,7 +511,7 @@ VIEWS.today = () => {
         <div class="trio">
           <div><div class="eyebrow">Now</div><div class="v">${fmt(a)}<small>mg</small></div></div>
           <div><div class="eyebrow">${pk.ts > t + 10 * 60e3 ? 'Peak ' + fmtTime(pk.ts).replace(' ', ' ') : 'At bed'}</div><div class="v">${fmt(pk.ts > t + 10 * 60e3 ? pk.mg : amountAt(bed))}<small>mg</small></div></div>
-          <div><div class="eyebrow">&lt; ${st.sleepMg} mg</div><div class="v" style="font-size:${clr ? 22 : 26}px">${clr ? fmtTime(clr) : 'Clear'}</div></div>
+          <div><div class="eyebrow">&lt; ${st.sleepMg} mg</div><div class="v" style="font-size:${clr ? 20 : 24}px;white-space:nowrap">${clr ? fmtTime(clr) : 'Clear'}</div></div>
         </div></section>`;
     },
     quick: () => {

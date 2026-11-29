@@ -1,9 +1,9 @@
 /* Dose service worker — caches the app so it runs fully offline. Bump VERSION on every deploy. */
-const VERSION = 'dose-v2.0.1';
+const VERSION = 'dose-v2.1.0';
 const ASSETS = [
   './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-64.png',
-  'nunito-latin-500-normal.woff2', 'nunito-latin-700-normal.woff2', 'nunito-latin-800-normal.woff2', 'nunito-latin-900-normal.woff2',
+  'nunito-latin-400-normal.woff2', 'nunito-latin-500-normal.woff2', 'nunito-latin-600-normal.woff2', 'nunito-latin-700-normal.woff2', 'nunito-latin-800-normal.woff2', 'nunito-latin-900-normal.woff2',
   ];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS))); });
 self.addEventListener('activate', e => {
