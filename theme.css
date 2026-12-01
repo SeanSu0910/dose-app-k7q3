@@ -271,3 +271,7 @@ body{overflow-x:clip;overscroll-behavior-x:none}
 /* toast: even padding when there's no Undo button */
 #toast.toast{padding:12px 20px;justify-content:center;text-align:center}
 #toast.toast:has(.toast-btn:not([hidden])){padding:10px 10px 10px 20px}
+/* a sent note, shown read-only under its buttons */
+.ci-sent{padding:10px 12px;border-radius:12px;background:rgba(183,162,201,.08);border:1px solid rgba(183,162,201,.18);border-left:3px solid var(--mauve);
+  font:600 14.5px/1.4 var(--font);color:var(--sub1);overflow-wrap:anywhere;white-space:pre-wrap}
+.ci b,.pl b{display:block}

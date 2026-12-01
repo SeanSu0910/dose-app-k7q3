@@ -62,6 +62,10 @@
     if (m < 22 * 60 + 24) return 'tonight';
     return wk || dow === 0 ? 'tomorrow morning' : 'tomorrow night';
   }
+  function sentNote(a) {
+    if (!a || !a.note || (a.value !== 'note' && a.value !== 'move')) return '';
+    return `<div class="ci-sent">${E(a.note)}</div>`;
+  }
   function stateLine(a) {
     if (!a) return '';
     if (a.status === 'applied') return `<div class="ci-state ok">${E(a.result || 'Done')}</div>`;
@@ -297,14 +301,14 @@
     const c = b.checkins || []; if (!c.length) return '';
     return `<div class="b-card"><div class="b-t"><h2>${ICO.check}Check-ins</h2><span class="side">Did you do these?</span></div><div class="b-list">${c.map(x => {
       const id = 'ci-' + x.id, a = LIFE.answer(id), v = a && a.value;
-      const showNote = open[id] || (v === 'note' && a.status !== 'applied' && open[id] !== false);
+      const showNote = open[id] === true;
       return `<div class="ci"><div><b>${E(x.title)}</b>${x.detail ? `<p>${E(x.detail)}</p>` : ''}</div>
         <div class="ci-btns">
           <button class="b-btn sm yes ${v === 'yes' ? 'on' : ''}" data-b="ci" data-id="${E(id)}" data-ref="${E(x.id)}" data-v="yes">Yes, done</button>
           <button class="b-btn sm no ${v === 'no' ? 'on' : ''}" data-b="ci" data-id="${E(id)}" data-ref="${E(x.id)}" data-v="no">Not yet</button>
           <button class="b-btn sm note ${v === 'note' || open[id] ? 'on' : ''}" data-b="ci-note" data-id="${E(id)}">${ICO.edit}Note</button></div>
         ${showNote ? `<div class="ci-note"><input class="b-input" data-draft="${E(id)}" placeholder="e.g. it got moved to Dec 12" value="${E(drafts[id] ?? (a && a.note) ?? '')}"><button class="b-btn sm pri" data-b="ci-send" data-id="${E(id)}" data-ref="${E(x.id)}">Send</button></div>` : ''}
-        ${stateLine(a)}</div>`;
+        ${showNote ? '' : sentNote(a)}${stateLine(a)}</div>`;
     }).join('')}</div></div>`;
   }
   function weatherHTML(b) {
@@ -371,8 +375,8 @@
       const id = 'pl-' + x.id, a = LIFE.answer(id), v = a && a.value;
       return `<div class="pl"><div><b>${E(x.title)}</b><p>${E(x.when || '')}${x.why ? ' · ' + E(x.why) : ''}</p></div>
         <div class="ci-btns">${['keep', 'move', 'drop'].map(k => `<button class="b-btn sm ${k} ${v === k ? 'on' : ''}" data-b="${k === 'move' ? 'pl-move' : 'pl'}" data-id="${E(id)}" data-ref="${E(x.id)}" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-        ${open[id] || (v === 'move' && a.status !== 'applied') ? `<div class="ci-note"><input class="b-input" data-draft="${E(id)}" placeholder="Move to when? e.g. Wed 7pm" value="${E(drafts[id] ?? (a && a.note) ?? '')}"><button class="b-btn sm pri" data-b="pl-send" data-id="${E(id)}" data-ref="${E(x.id)}">Send</button></div>` : ''}
-        ${stateLine(a)}</div>`;
+        ${open[id] === true ? `<div class="ci-note"><input class="b-input" data-draft="${E(id)}" placeholder="Move to when? e.g. Wed 7pm" value="${E(drafts[id] ?? (a && a.note) ?? '')}"><button class="b-btn sm pri" data-b="pl-send" data-id="${E(id)}" data-ref="${E(x.id)}">Send</button></div>` : ''}
+        ${open[id] === true ? '' : sentNote(a)}${stateLine(a)}</div>`;
     }).join('');
     return `<div class="b-card"><div class="b-t"><h2>${ICO.grid}Next 14 days</h2></div>
       ${n.length ? `<div class="n14">${n.map(d => `<div class="d"><span class="dl">${E(d.label)}</span><div>${(d.items || []).map(i => `<div class="it ${i.tone ? 'tone-' + E(i.tone) : ''}">${E(i.title)}</div>`).join('')}</div></div>`).join('')}</div>` : ''}
@@ -465,10 +469,10 @@
       case 'hist': viewId = (LIFE.brief && id === LIFE.brief.id) ? null : id; if (!LIFE.archived(id)) { try { await LIFE.loadArchived(id); } catch (err) { toast('Couldn\'t load that brief'); } } render(); window.scrollTo(0, 0); break;
       case 'ci': { const cur0 = LIFE.answer(id); if (cur0 && cur0.value === a.dataset.v && cur0.status !== 'applied') { LIFE.clearAnswer(id); toast('Cleared'); } else { LIFE.setAnswer({ id, kind: 'checkin', ref, value: a.dataset.v, briefId: b && b.id }); open[id] = false; toast(a.dataset.v === 'yes' ? 'Marked done' : 'Marked not yet'); } render(); break; }
       case 'ci-note': open[id] = !open[id]; render(); setTimeout(() => { const i = root.querySelector(`[data-draft="${CSS.escape(id)}"]`); if (i) i.focus(); }, 30); break;
-      case 'ci-send': { const v = (drafts[id] || '').trim(); if (!v) { toast('Type a note first'); break; } LIFE.setAnswer({ id, kind: 'checkin', ref, value: 'note', note: v, briefId: b && b.id }); delete drafts[id]; open[id] = false; toast('Note sent'); render(); break; }
+      case 'ci-send': { const v = (drafts[id] ?? (LIFE.answer(id) || {}).note ?? '').trim(); if (!v) { toast('Type a note first'); break; } LIFE.setAnswer({ id, kind: 'checkin', ref, value: 'note', note: v, briefId: b && b.id }); delete drafts[id]; open[id] = false; toast('Note sent'); render(); break; }
       case 'pl': LIFE.setAnswer({ id, kind: 'plan', ref, value: a.dataset.v, briefId: b && b.id }); open[id] = false; toast(a.dataset.v === 'keep' ? 'Keeping it' : 'Dropping it'); render(); break;
-      case 'pl-move': open[id] = true; render(); setTimeout(() => { const i = root.querySelector(`[data-draft="${CSS.escape(id)}"]`); if (i) i.focus(); }, 30); break;
-      case 'pl-send': { const v = (drafts[id] || '').trim(); if (!v) { toast('Say when to move it'); break; } LIFE.setAnswer({ id, kind: 'plan', ref, value: 'move', note: v, briefId: b && b.id }); delete drafts[id]; open[id] = false; toast('Move requested'); render(); break; }
+      case 'pl-move': open[id] = !open[id]; render(); setTimeout(() => { const i = root.querySelector(`[data-draft="${CSS.escape(id)}"]`); if (i) i.focus(); }, 30); break;
+      case 'pl-send': { const v = (drafts[id] ?? (LIFE.answer(id) || {}).note ?? '').trim(); if (!v) { toast('Say when to move it'); break; } LIFE.setAnswer({ id, kind: 'plan', ref, value: 'move', note: v, briefId: b && b.id }); delete drafts[id]; open[id] = false; toast('Move requested'); render(); break; }
       case 'undo': LIFE.setAnswer({ id: 'un-' + ref, kind: 'undo', ref, value: 'undo', briefId: b && b.id }); toast('Undo requested'); render(); break;
       case 'bring': { const t = { ...LIFE.bringFor(b.for) }; const l = a.dataset.l; if (t[l]) delete t[l]; else t[l] = true; LIFE.setBring(b.for, t); render(); break; }
       case 'outfit': { const n = Number(a.dataset.n) || 1; const i = (Number(LIFE.pref('outfit:' + b.id) || 0) + 1) % n; LIFE.setPref('outfit:' + b.id, i); LIFE.setAnswer({ id: 'of-' + b.id, kind: 'outfit', ref: b.id, value: String(i), briefId: b.id }); render(); break; }
