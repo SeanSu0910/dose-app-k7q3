@@ -158,6 +158,79 @@
     } catch (e) { return ''; }
   }
 
+
+  /* ---------- landing title + daily quote ---------- */
+  // Short lines from writers who've been dead a long time. One per day, same all day, rotates by date.
+  const QUOTES = [
+    ['Know the right moment.', 'Pittacus of Mytilene'],
+    ['It is not that we have a short time to live, but that we waste a lot of it.', 'Seneca'],
+    ['Waste no more time arguing about what a good man should be. Be one.', 'Marcus Aurelius'],
+    ['Well begun is half done.', 'Aristotle'],
+    ['Lost time is never found again.', 'Benjamin Franklin'],
+    ['First say to yourself what you would be; and then do what you have to do.', 'Epictetus'],
+    ['The journey of a thousand miles begins with a single step.', 'Lao Tzu'],
+    ['Seize the day, trusting as little as possible in tomorrow.', 'Horace'],
+    ['Do what you can, with what you have, where you are.', 'Theodore Roosevelt'],
+    ['We suffer more often in imagination than in reality.', 'Seneca'],
+    ['The impediment to action advances action. What stands in the way becomes the way.', 'Marcus Aurelius'],
+    ['Knowing is not enough; we must apply. Willing is not enough; we must do.', 'Goethe'],
+    ['No great thing is created suddenly.', 'Epictetus'],
+    ['Well done is better than well said.', 'Benjamin Franklin'],
+    ['The beginning is the most important part of the work.', 'Plato'],
+    ['Fall seven times, stand up eight.', 'Japanese proverb'],
+    ['While we are postponing, life speeds by.', 'Seneca'],
+    ['Confine yourself to the present.', 'Marcus Aurelius'],
+    ['Dare to be wise. Begin.', 'Horace'],
+    ['The best way out is always through.', 'Robert Frost'],
+    ['How long are you going to wait before you demand the best for yourself?', 'Epictetus'],
+    ['Dripping water hollows out stone.', 'Ovid'],
+    ['One today is worth two tomorrows.', 'Benjamin Franklin'],
+    ['Character is destiny.', 'Heraclitus'],
+    ['I am not afraid of storms, for I am learning how to sail my ship.', 'Louisa May Alcott'],
+    ['Begin at once to live, and count each separate day as a separate life.', 'Seneca'],
+    ['Be not afraid of growing slowly; be afraid only of standing still.', 'Chinese proverb'],
+    ['Our doubts are traitors, and make us lose the good we oft might win by fearing to attempt.', 'Shakespeare'],
+    ['Time is the most valuable thing a man can spend.', 'Theophrastus'],
+    ['The soul becomes dyed with the colour of its thoughts.', 'Marcus Aurelius'],
+    ['Diligence is the mother of good luck.', 'Benjamin Franklin'],
+    ['A smooth sea never made a skilled sailor.', 'English proverb'],
+    ['Every man is the architect of his own fortune.', 'Appius Claudius'],
+    ['Associate with people who are likely to improve you.', 'Seneca'],
+    ['Have patience with all things, but first of all with yourself.', 'Francis de Sales'],
+    ['Arise, awake, and stop not till the goal is reached.', 'Swami Vivekananda'],
+    ['Do every act of your life as though it were the very last act of your life.', 'Marcus Aurelius'],
+    ['Genius is one per cent inspiration and ninety-nine per cent perspiration.', 'Thomas Edison'],
+    ['Never leave that till tomorrow which you can do today.', 'Benjamin Franklin'],
+    ['Fortune favours the bold.', 'Latin proverb'],
+    ['Hope is a good breakfast, but it is a bad supper.', 'Francis Bacon'],
+    ['Very little is needed to make a happy life.', 'Marcus Aurelius'],
+    ['Act well your part; there all the honour lies.', 'Alexander Pope'],
+    ['To be prepared is half the victory.', 'Cervantes'],
+    ['As is a tale, so is life: not how long it is, but how good it is, is what matters.', 'Seneca'],
+    ['Things do not change; we change.', 'Henry David Thoreau'],
+    ['We are what we repeatedly do. Excellence, then, is not an act, but a habit.', 'Will Durant'],
+    ['He conquers who endures.', 'Persius'],
+    ['If it is not right, do not do it; if it is not true, do not say it.', 'Marcus Aurelius'],
+    ['Rest is not idleness.', 'John Lubbock'],
+    ['Do you love life? Then do not squander time, for that is the stuff life is made of.', 'Benjamin Franklin'],
+    ['Nothing will come of nothing.', 'Shakespeare'],
+  ];
+  function quoteToday(b) {
+    const tk = todayKey();
+    if (b && b.quote && b.quote.text && b.for === tk) return [b.quote.text, b.quote.by || ''];
+    const [y, m, d] = tk.split('-').map(Number);
+    const day = Math.floor(Date.UTC(y, m - 1, d) / 864e5);
+    return QUOTES[((day * 5) % QUOTES.length + QUOTES.length) % QUOTES.length];
+  }
+  // keep the last "· part" (usually a date) on one line
+  function keepTail(t) { return E(t).replace(/ · /g, '&nbsp;· ').replace(/\b([A-Z][a-z]{2}) (\d{1,2})\b/g, '$1&nbsp;$2'); }
+  function landHTML(b) {
+    const [q, by] = quoteToday(b);
+    return `<header class="k-land b-full"><div class="k-mark"><div class="k-word">Kairos</div><div class="k-greek"><span lang="el">καιρός</span> · the right moment</div></div>
+      <div class="k-rule"><i></i></div>
+      <figure class="k-quote"><blockquote>${E(q)}</blockquote>${by ? `<figcaption>${E(by)}</figcaption>` : ''}</figure></header>`;
+  }
+
   /* ---------- sections ---------- */
   function headHTML(b) {
     const dt = b.dayType || {};
@@ -308,7 +381,7 @@
   function uniHTML(b) {
     const u = b.uni; if (!u || !(u.countdowns || []).length) return '';
     return `<div class="b-card"><div class="b-t"><h2>${ICO.cap}Uni watch</h2></div>
-      <div class="uni">${u.countdowns.map(c => `<div class="tone-${E(c.tone || 'info')}"><div class="n num">${E(c.days)}d</div><div class="l">${E(c.label)}</div></div>`).join('')}</div>
+      <div class="uni">${u.countdowns.map(c => `<div class="tone-${E(c.tone || 'info')}"><div class="n num">${E(c.days)}d</div><div class="l">${keepTail(c.label)}</div></div>`).join('')}</div>
       ${u.note ? `<p class="b-muted">${E(u.note)}</p>` : ''}</div>`;
   }
   function testPrepHTML(b) {
@@ -355,11 +428,11 @@
     pending = false;
     const b = cur();
     if (!b) {
-      root.innerHTML = `${statusHTML(null)}<div class="b-head b-full"><h1>Your brief lands here</h1><div class="b-small">${E(DOWL[new Date().getDay()])}</div></div>
+      root.innerHTML = `${landHTML(null)}${statusHTML(null)}<div class="b-head b-full"><h1>Your brief lands here</h1><div class="b-small">${E(DOWL[new Date().getDay()])}</div></div>
         <div class="b-empty b-full"><b>No brief yet.</b> Every weekday at 8:50 AM (and on weekends a little later) a fresh one arrives with your day, weather, outfit, inbox and the next two weeks. Every night around 10:30 you get tomorrow's preview here too.</div>${caffeineCard()}`;
       return;
     }
-    root.innerHTML = `${statusHTML(b)}${histHTML()}${headHTML(b)}
+    root.innerHTML = `${landHTML(b)}${statusHTML(b)}${histHTML()}${headHTML(b)}
       <div class="b-col">${heroHTML(b)}${headsHTML(b)}${checkinsHTML(b)}${tonightHTML(b)}${weatherHTML(b)}${outfitHTML(b)}${bringHTML(b)}</div>
       <div class="b-col">${todayHTML(b)}${testPrepHTML(b)}${inboxHTML(b)}${changesHTML(b)}${next14HTML(b)}${uniHTML(b)}${aheadHTML(b)}${caffeineCard()}</div>
       <div class="b-foot b-full">${b.generatedAt ? 'Updated ' + E(new Date(b.generatedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })) + ' · ' : ''}Saved on this phone, works offline</div>`;

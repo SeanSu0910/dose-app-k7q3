@@ -239,3 +239,32 @@ textarea.b-input{height:auto;min-height:76px;padding:10px 12px;resize:vertical;l
 .b-hist button.on{background:var(--violet);color:var(--text);border-color:rgba(183,162,201,.35)}
 .b-change{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px;color:var(--sub0)}
 .b-change.undone{opacity:.55;text-decoration:line-through}
+
+/* ---------- landing title + daily quote ---------- */
+.k-land{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:22px 12px 14px}
+.k-mark{display:flex;flex-direction:column;align-items:center;gap:9px}
+.k-word{font:400 46px/1 ui-serif,"New York","Iowan Old Style",Georgia,serif;letter-spacing:.015em;padding:0 .06em .06em;
+  background:linear-gradient(115deg,var(--lavender) 10%,var(--pink) 55%,var(--peach) 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.k-greek{font:700 11px/1 var(--font);letter-spacing:.22em;text-transform:uppercase;color:var(--ov1)}
+.k-rule{display:flex;align-items:center;justify-content:center;width:120px;height:8px;
+  background:linear-gradient(90deg,transparent,rgba(203,188,221,.35) 40%,transparent 40%,transparent 60%,rgba(203,188,221,.35) 60%,transparent) center/100% 1px no-repeat}
+.k-rule i{width:6px;height:6px;border-radius:50%;background:var(--peach);box-shadow:0 0 10px rgba(232,173,132,.6)}
+.k-quote{margin:0;max-width:34ch;display:flex;flex-direction:column;align-items:center;gap:10px}
+.k-quote blockquote{margin:0;font:italic 400 19px/1.45 ui-serif,"New York","Iowan Old Style",Georgia,serif;color:var(--sub1);text-wrap:balance}
+.k-quote blockquote::before{content:"\201C"}.k-quote blockquote::after{content:"\201D"}
+.k-quote figcaption{font:800 11.5px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--mauve)}
+.k-quote figcaption::before{content:"— "}
+@media (min-width:980px){.k-land{padding-top:30px}.k-word{font-size:54px}.k-quote blockquote{font-size:21px}}
+
+/* ---------- v3.3 fixes ---------- */
+/* Uni Watch: centre each countdown in its box when a neighbour is taller */
+.uni > div{display:flex;flex-direction:column;justify-content:center}
+.dz .tile.other{padding-top:6px}
+/* no scroll indicator anywhere, no sideways drift */
+html{scrollbar-width:none;overflow-x:clip;overscroll-behavior-x:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
+*{scrollbar-width:none}
+body{overflow-x:clip;overscroll-behavior-x:none}
+.k-greek span{text-transform:none;letter-spacing:.08em;font:italic 400 14px/1 ui-serif,"New York",Georgia,serif;color:var(--sub0)}
+.b-stale .b-btn{white-space:nowrap;flex:none}
+.uni .l{text-wrap:pretty}
