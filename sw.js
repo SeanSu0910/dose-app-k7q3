@@ -1,10 +1,11 @@
-/* Dose service worker — caches the app so it runs fully offline. Bump VERSION on every deploy. */
-const VERSION = 'dose-v2.1.1';
+/* Daily service worker — caches the app so it runs fully offline. Bump VERSION on every deploy. */
+const VERSION = 'daily-v3.0.0';
 const ASSETS = [
-  './', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'dose.css', 'routine.css', 'theme.css',
+  'app.js', 'life.js', 'brief.js', 'routine.js', 'shell.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png', 'favicon-64.png',
-  'nunito-latin-400-normal.woff2', 'nunito-latin-500-normal.woff2', 'nunito-latin-600-normal.woff2', 'nunito-latin-700-normal.woff2', 'nunito-latin-800-normal.woff2', 'nunito-latin-900-normal.woff2',
-  ];
+  'nunito-latin-400-normal.woff2', 'nunito-latin-500-normal.woff2', 'nunito-latin-600-normal.woff2', 'nunito-latin-700-normal.woff2', 'nunito-latin-800-normal.woff2',
+];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS))); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));

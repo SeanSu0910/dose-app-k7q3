@@ -548,7 +548,7 @@ VIEWS.today = () => {
       const pct = Math.max(0, Math.min(1, s.left / st.bottleSize));
       return `<section class="card" data-id="stock">${handle('stock')}
         <div class="card-h"><h3>Pill bottle</h3><button class="side" data-act="nav" data-view="pills">details →</button></div>
-        <div style="display:flex;align-items:baseline;gap:10px"><span style="font:900 46px/1 var(--font)">${s.left}</span><span class="muted" style="font-size:14px;font-weight:800">of ${st.bottleSize} left</span>
+        <div style="display:flex;align-items:baseline;gap:10px"><span style="font:800 46px/1 var(--font)">${s.left}</span><span class="muted" style="font-size:14px;font-weight:800">of ${st.bottleSize} left</span>
         <span class="ink2" style="margin-left:auto;font-size:13.5px;font-weight:800;text-align:right">${ro && ro.date ? 'empty ≈ ' + fmtDayShort(dayKey(ro.date)) : ''}</span></div>
         <div class="gauge" style="margin-top:12px"><i style="width:${pct * 100}%"></i></div></section>`;
     },
@@ -1160,6 +1160,7 @@ async function syncNow() {
       throw new Error(ghError(p, j));
     }
     SYNC.status = 'ok'; SYNC.error = null; SYNC.lastSync = now();
+    if (window.LIFE) LIFE.schedule(200);
   } catch (e) {
     SYNC.status = navigator.onLine ? 'err' : 'offline'; SYNC.error = e.message || String(e);
   } finally {
@@ -1204,7 +1205,7 @@ function syncSheet() {
         if (!j.private) return mount(root, 'That repo is PUBLIC — anyone could read your log. Make it private (repo Settings → Danger Zone → Change visibility), then try again.');
         if (j.permissions && !j.permissions.push) return mount(root, 'The token can read but not write. Give it Contents: Read and write.');
         Object.assign(SYNC, cfg, { status: 'busy', error: null }); saveSync();
-        closeSheet(); render(); await syncNow();
+        closeSheet(); render(); await syncNow(); if (window.LIFE) LIFE.sync();
         toast(SYNC.status === 'ok' ? 'Sync connected' : 'Connected, but sync failed — see More');
       } catch (e) { mount(root, navigator.onLine ? 'Could not reach GitHub: ' + e.message : 'You’re offline — connect to the internet to set up sync.'); }
     };
@@ -1257,7 +1258,7 @@ const ACT = {
   'drink-edit': a => drinkSheet(S.drinks[a.dataset.id]),
   'drink-new': () => drinkSheet(null),
   'sync-setup': () => syncSheet(),
-  'sync-now': () => { if (!SYNC.token) { ui.view = 'more'; render(); return syncSheet(); } syncNow(); },
+  'sync-now': () => { if (!SYNC.token) { window.SHELL && SHELL.go('caffeine'); ui.view = 'more'; render(); return syncSheet(); } syncNow(); window.LIFE && LIFE.schedule(0); },
   'sync-off': () => { SYNC = { status: 'off' }; saveSync(); render(); toast('Sync disconnected (data stays on this device)'); },
   'export-json': () => download(`dose-backup-${todayKey()}.json`, JSON.stringify(S), 'application/json'),
   'import-json': () => importJSON(),

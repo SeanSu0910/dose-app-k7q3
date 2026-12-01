@@ -4,44 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#1e1e2e">
+<meta name="theme-color" content="#1f2230">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Dose">
-<title>Dose</title>
+<meta name="apple-mobile-web-app-title" content="Daily">
+<title>Daily</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon-64.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="nunito-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="nunito-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css">
+<link rel="preload" href="nunito-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="dose.css">
+<link rel="stylesheet" href="routine.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<div class="grain" aria-hidden="true"></div>
 
-<header class="topbar">
-  <div class="brand"><span class="brand-mark"></span>Dose</div>
+<header class="shell-top">
+  <div class="shell-title"><small id="shell-date"></small><b id="shell-name">Brief</b></div>
   <button class="sync-pill" data-act="sync-now" aria-label="Sync status"><i class="dot"></i><span class="sync-label">Local</span></button>
 </header>
 
-<main id="view" class="view"></main>
+<section class="sec" id="sec-brief" aria-label="Brief"><div id="brief"></div></section>
 
-<nav class="tabs" aria-label="Sections">
-  <button class="tab" data-act="nav" data-view="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Today</span></button>
-  <button class="tab" data-act="nav" data-view="log"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Log</span></button>
-  <button class="tab" data-act="nav" data-view="stats"><svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V5M15 19v-6M20 19V8"/></svg><span>Stats</span></button>
-  <button class="tab" data-act="nav" data-view="pills"><svg viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.6 8.6l4.8 6.8"/></svg><span>Pills</span></button>
-  <button class="tab" data-act="nav" data-view="more"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg><span>More</span></button>
+<section class="sec" id="sec-routine" aria-label="Routine"><div id="rv" data-r="morning"></div></section>
+
+<section class="sec" id="sec-caffeine" aria-label="Caffeine">
+  <div id="dv" class="dz">
+    <nav class="tabs" aria-label="Caffeine sections">
+      <button class="tab" data-act="nav" data-view="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Today</span></button>
+      <button class="tab" data-act="nav" data-view="log"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Log</span></button>
+      <button class="tab" data-act="nav" data-view="stats"><svg viewBox="0 0 24 24"><path d="M5 19V11M10 19V5M15 19v-6M20 19V8"/></svg><span>Stats</span></button>
+      <button class="tab" data-act="nav" data-view="pills"><svg viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.6 8.6l4.8 6.8"/></svg><span>Pills</span></button>
+      <button class="tab" data-act="nav" data-view="more"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg><span>More</span></button>
+    </nav>
+    <main id="view" class="view"></main>
+  </div>
+</section>
+
+<nav class="mnav" aria-label="App sections">
+  <button data-sec="brief" aria-label="Brief"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8.5h8M8 12.5h8M8 16.5h5"/></svg><span>Brief</span></button>
+  <button data-sec="routine" aria-label="Routine"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.4 1.6M9.5 2.8h5"/></svg><span>Routine</span></button>
+  <button data-sec="caffeine" aria-label="Caffeine"><svg viewBox="0 0 24 24"><path d="M5 8.5h11v5.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5c0 1.3 1 1.3 1 2.6M12.5 3.5c0 1.3 1 1.3 1 2.6"/></svg><span>Caffeine</span></button>
 </nav>
 
-<div class="sheet-wrap" id="sheet" hidden>
+<div class="sheet-wrap dz" id="sheet" hidden>
   <div class="sheet-backdrop" data-act="close-sheet"></div>
   <div class="sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div><div class="sheet-body"></div></div>
 </div>
 
 <div class="toast" id="toast" hidden><span class="toast-msg"></span><button class="toast-btn" hidden></button></div>
+<canvas id="fx" hidden style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:80"></canvas>
 
 <script src="app.js"></script>
+<script src="life.js"></script>
+<script src="brief.js"></script>
+<script src="routine.js"></script>
+<script src="shell.js"></script>
 </body>
 </html>
