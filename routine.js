@@ -1,4 +1,4 @@
-/* Routine Clock, ported into Daily. Runs + steps sync through LIFE (life.json). */
+/* Routine Clock, ported into Kairos. Runs + steps sync through LIFE (life.json). */
 (function(){
 /* ---------- defaults (generic; your real steps and targets sync from life.json) ---------- */
 const NIGHT=[["Brush teeth",150],["Shower",420],["PJs on",90],["Skincare",120]];
@@ -67,7 +67,8 @@ function normalize(raw){
     walk:typeof s.walk==='number'?s.walk:20,
     freeWeekends:s.freeWeekends!==false,
     overrides:pruneOv(s.overrides),
-    hairWashShower:typeof s.hairWashShower==='number'?s.hairWashShower:null
+    hairWashShower:typeof s.hairWashShower==='number'?s.hairWashShower:null,
+    timeMode:s.timeMode==='arrive'?'arrive':'leave'
   };
 }
 let settings=normalize(LIFE.routineSettings());
@@ -154,6 +155,8 @@ const nightBase=t=>{const d=new Date(t);if(d.getHours()<4)d.setDate(d.getDate()-
 function isHairWash(t){const b=briefDay(nightBase(t));if(b&&typeof b.hairWash==='boolean')return b.hairWash;const d=new Date(nightBase(t)).getDay();return d===3||d===6}
 const showerStep=()=>settings.steps.night.find(s=>/shower/i.test(s.name));
 function hairShowerPar(){const sh=showerStep();const base=sh?sh.target:420;return settings.hairWashShower||base+300}
+const cueKey=n=>String(n).toLowerCase().replace(/\(.*?\)/g,'').split('+')[0].trim();
+function syncCue(s,f){const other=fam(sel)==='night'?'morning':'night';settings.steps[other].forEach(x=>{if(cueKey(x.name)===cueKey(s.name))x[f]=s[f]})}
 function autoPars(){
   if(editing||!settingsLoaded)return false;
   let changed=false;
@@ -328,14 +331,16 @@ function weekHTML(){
   return `<div class="card"><div class="ch"><b>This week</b><span>${done?`${ok} of ${done} on time`:'Fresh week, nothing logged yet'}${G.streak?` · ${G.streak} in a row`:''}</span></div><div class="week">${cells}</div></div>`;
 }
 function leavePick(r,base){
-  const usual=settings.leave[r], cur=leaveFor(r,base), ub=atTime(base,usual), short=v=>clock(atTime(base,v)).replace(/\s?[AP]M/i,'');
+  const usual=settings.leave[r], cur=leaveFor(r,base), ub=atTime(base,usual), W=settings.walk*60000, arr=settings.timeMode==='arrive';
+  const short=t=>clock(t).replace(/\s?[AP]M/i,'');
   const opts=[0,5,10,15,20].map(m=>hhmm(ub-m*60000)), custom=!opts.includes(cur);
   const today=sameDay(base,now()), when=today?'today':new Date(base).toLocaleDateString([], {weekday:'long'});
-  const L=atTime(base,cur), id='lv-'+r+'-'+dkey(base);
-  return `<div class="lpick"><span class="hk">Leave by${today?'':' · '+when}</span>
-    <div class="chips">${opts.map((v,i)=>`<button class="lchip" data-ract="leave" data-id="${r}" data-v="${v}" data-b="${base}" aria-pressed="${v===cur}">${short(v)}${i===0?'<small>usual</small>':''}</button>`).join('')}
-      <label class="lchip custom ${custom?'on':''}" for="${id}"><input type="time" id="${id}" data-r="${r}" data-b="${base}" value="${esc(cur)}" aria-label="Custom leave time"><small>custom</small></label></div>
-    <span class="note">Out <b class="mono">${clock(L)}</b> · class ~${clock(L+settings.walk*60000)}${cur!==usual?` · ${when} only · <button class="linkbtn" data-ract="setusual" data-id="${r}" data-b="${base}">Make ${short(cur)} my usual</button>`:''}</span></div>`;
+  const L=atTime(base,cur), id='lv-'+r+'-'+dkey(base), shown=t=>arr?t+W:t;
+  return `<div class="lpick"><div class="tmode" role="group" aria-label="Plan by"><button data-ract="tmode" data-v="leave" aria-pressed="${!arr}">Leave by</button><button data-ract="tmode" data-v="arrive" aria-pressed="${arr}">Get there by</button></div>
+    ${today?'':`<span class="hk">${esc(when)}</span>`}
+    <div class="chips">${opts.map((v,i)=>`<button class="lchip" data-ract="leave" data-id="${r}" data-v="${v}" data-b="${base}" aria-pressed="${v===cur}">${short(shown(atTime(base,v)))}${i===0?'<small>usual</small>':''}</button>`).join('')}
+      <label class="lchip custom ${custom?'on':''}" for="${id}"><input type="time" id="${id}" data-r="${r}" data-b="${base}" data-mode="${arr?'arrive':'leave'}" value="${esc(hhmm(shown(L)))}" aria-label="${arr?'Custom arrival time':'Custom leave time'}"><small>custom</small></label></div>
+    <span class="note">${arr?`Get there <b class="mono">${clock(L+W)}</b> · leave <b class="mono">${clock(L)}</b>`:`Out <b class="mono">${clock(L)}</b> · class ~${clock(L+W)}`}${cur!==usual?` · ${when} only · <button class="linkbtn" data-ract="setusual" data-id="${r}" data-b="${base}">Make this my usual</button>`:''}</span></div>`;
 }
 function heroHTML(r){
   if(R[r].dl){
@@ -721,6 +726,7 @@ app.addEventListener('click',e=>{
   const b=e.target.closest('[data-ract]');if(!b)return;
   const act=b.dataset.ract, id=b.dataset.id, list=stepsFor(sel), i=list.findIndex(s=>s.id===id);
   switch(act){
+    case 'tmode':settings.timeMode=b.dataset.v==='arrive'?'arrive':'leave';persistSettings(true);refresh();break;
     case 'sel':sel=id;userSel=true;editing=false;importMsg=null;render();break;
     case 'start':startRun();break;
     case 'leave':setLeave(id,Number(b.dataset.b),b.dataset.v);break;
@@ -770,8 +776,8 @@ app.addEventListener('input',e=>{
   if(!f||f==='opt')return;
   const s=stepsFor(sel).find(x=>x.id===el.dataset.id);if(!s)return;
   if(f==='name')s.name=el.value;
-  else if(f==='start')s.start=el.value;
-  else if(f==='end')s.end=el.value;
+  else if(f==='start'){s.start=el.value;syncCue(s,'start')}
+  else if(f==='end'){s.end=el.value;syncCue(s,'end')}
   else{
     const m=Math.max(0,parseInt(document.getElementById('min-'+s.id).value)||0);
     const sec=Math.min(59,Math.max(0,parseInt(document.getElementById('sec-'+s.id).value)||0));
@@ -785,7 +791,7 @@ app.addEventListener('change',e=>{
   if(el.id==='gaps'){settings.trackGaps=el.checked;persistSettings()}
   else if(el.id==='wkend'){settings.freeWeekends=el.checked;persistSettings(true);refresh()}
   else if(el.id==='walk'){settings.walk=Math.max(0,Math.min(90,parseInt(el.value)||0));persistSettings(true);refresh()}
-  else if(el.id&&el.id.startsWith('lv-')&&el.value){setLeave(el.dataset.r,Number(el.dataset.b),el.value)}
+  else if(el.id&&el.id.startsWith('lv-')&&el.value){const bb=Number(el.dataset.b);let v=el.value;if(el.dataset.mode==='arrive')v=hhmm(atTime(bb,v)-settings.walk*60000);setLeave(el.dataset.r,bb,v)}
   else if(el.id&&el.id.startsWith('leave-')&&el.value){settings.leave[el.id.slice(6)]=el.value;persistSettings(true);refresh()}
   else if(el.dataset&&el.dataset.f==='opt'){const s=stepsFor(sel).find(x=>x.id===el.dataset.id);if(s){s.optional=el.checked;persistSettings()}}
 });

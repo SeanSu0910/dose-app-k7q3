@@ -1,4 +1,4 @@
-/* Daily — life store.
+/* Kairos — life store.
    Everything that isn't caffeine lives in life.json in the same private repo Dose syncs to
    (routine runs + settings, check-in answers, plan taps, bring-list ticks), and the briefs the
    scheduled runs write live under brief/. Uses Dose's sync settings (SYNC, ghFetch, b64enc/dec). */
@@ -103,7 +103,7 @@
   async function fetchBrief() {
     try {
       const { json } = await getJSON('brief/latest.json');
-      if (json && (!brief.latest || json.id !== brief.latest.id || json.generatedAt !== brief.latest.generatedAt)) {
+      if (json && (!brief.latest || stamp(json) !== stamp(brief.latest))) {
         brief.latest = json;
         if (json.id) brief.archive[json.id] = json;
         trimArchive();

@@ -1,4 +1,4 @@
-/* Daily — Brief tab. Renders the brief the scheduled runs write to brief/latest.json,
+/* Kairos — Brief tab. Renders the brief the scheduled runs write to brief/latest.json,
    and records every tap (check-ins, plans, undo, outfit refresh, test prep) into life.json
    so the next run can apply it. */
 (function () {

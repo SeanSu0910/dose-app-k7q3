@@ -1,4 +1,4 @@
-/* Daily — app shell: three sections (Brief, Routine, Caffeine) behind one bottom nav. */
+/* Kairos — app shell: three sections (Brief, Routine, Caffeine) behind one bottom nav. */
 (function () {
   const NAMES = { brief: 'Brief', routine: 'Routine', caffeine: 'Caffeine' };
   const LS = 'daily.shell.v1';

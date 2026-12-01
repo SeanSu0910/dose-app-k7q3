@@ -1,6 +1,6 @@
 {
-  "name": "Daily — brief, routine and caffeine",
-  "short_name": "Daily",
+  "name": "Kairos — your day, on time",
+  "short_name": "Kairos",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
