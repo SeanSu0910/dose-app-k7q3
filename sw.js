@@ -1,5 +1,5 @@
 /* Daily service worker — caches the app so it runs fully offline. Bump VERSION on every deploy. */
-const VERSION = 'daily-v3.0.0';
+const VERSION = 'daily-v3.1.0';
 const ASSETS = [
   './', 'index.html', 'dose.css', 'routine.css', 'theme.css',
   'app.js', 'life.js', 'brief.js', 'routine.js', 'shell.js', 'manifest.webmanifest',

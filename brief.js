@@ -41,7 +41,7 @@
     const hits = allBriefs().filter(b => b && b.for === key && b.dayType).sort((a, b) => String(b.generatedAt).localeCompare(String(a.generatedAt)));
     if (!hits.length) return null;
     const d = hits[0].dayType;
-    return { routine: d.routine || null, leaveBy: d.leaveBy || null, school: d.school !== false, label: d.label || '' };
+    return { routine: d.routine || null, leaveBy: d.leaveBy || null, school: d.school !== false, label: d.label || '', hairWash: typeof d.hairWash === 'boolean' ? d.hairWash : undefined };
   };
 
   /* ---------- state ---------- */
@@ -171,20 +171,38 @@
       <div class="b-small">${b.kind === 'evening' ? 'For ' : ''}${DOWL[d.getDay()]}, ${MONS[d.getMonth()]} ${d.getDate()}</div>
       <div class="b-meta">${pills.join('')}</div></div>`;
   }
+  function doneHTML(d, extra) {
+    const stats = d.dl
+      ? `<div><b>${E(d.out)}</b><small>Out the door</small></div><div><b class="${d.ok ? 'good' : 'bad'}">${E(d.lateText)}</b><small>vs leave-by</small></div><div><b class="acc">+${E(d.xp)}</b><small>XP</small></div>`
+      : `<div><b>${E(d.total)}</b><small>Took</small></div><div><b class="${d.ok ? 'good' : 'bad'}">${E(d.vsPar)}</b><small>vs par</small></div><div><b class="acc">+${E(d.xp)}</b><small>XP</small></div>`;
+    return `<div class="b-card hl"><div class="b-hero"><div class="k">${E(d.label)} routine done${d.hairWash ? ' · hair wash' : ''}</div><div class="big num">${E(d.dl ? d.total : d.out)}</div>
+      <div class="why">${d.dl ? 'Total time' : 'Finished at'}${d.golds ? ` · ${d.golds} new best split${d.golds > 1 ? 's' : ''}` : ''}</div></div>
+      <div class="b-done">${stats}</div><p class="b-leak">${d.leak}</p>${extra || ''}
+      <button class="b-btn block" data-b="open-run" data-id="${E(d.id)}">See splits</button></div>`;
+  }
   function heroHTML(b) {
     if (!window.RC) return '';
     const dt = b.dayType || {};
     const r = dt.routine || (dt.school === false ? 'free' : 'morning');
     const base = keyDate(b.for).getTime() + 12 * 3600e3;
     if (b.kind === 'evening') {
+      const nd = RC.lastDone('night');
+      if (nd) {
+        let alarm = '';
+        if (dt.school !== false && dt.leaveBy) { const sb = RC.startBy(r, base); if (sb) alarm = `<p class="b-leak">Tomorrow: alarm <b>${E(clockOf(sb.at - 5 * 60e3))}</b> · start by <b>${E(clockOf(sb.at))}</b> to leave at ${E(hm12(dt.leaveBy))}.</p>`; }
+        else alarm = '<p class="b-leak">No school tomorrow, so no alarm needed.</p>';
+        return doneHTML(nd, alarm);
+      }
       if (dt.school === false || !dt.leaveBy) return `<div class="b-card"><div class="b-t"><h2>${ICO.clock}Tomorrow morning</h2></div><p class="b-muted">No school tomorrow, so no alarm needed. Your routine opens to No rush.</p><button class="b-btn vio block" data-b="night">${ICO.play}Start night routine</button></div>`;
       const sb = RC.startBy(r, base);
       if (!sb) return '';
       return `<div class="b-card hl"><div class="b-hero"><div><div class="k">Alarm for</div><div class="big num">${E(clockOf(sb.at - 5 * 60e3))}</div></div>
-        <div class="why">Start by <b>${E(clockOf(sb.at))}</b> to leave at ${E(hm12(dt.leaveBy))}. ${E(sb.basis)}</div></div>
+        <div class="why">Start by <b>${E(clockOf(sb.at))}</b> to leave at ${E(hm12(dt.leaveBy))}. ${E(sb.basis)}${dt.hairWash ? ' Hair wash tonight, so the shower runs longer.' : ''}</div></div>
         <button class="b-btn vio block" data-b="night">${ICO.play}Start night routine</button></div>`;
     }
     if (!isLatest(b) || b.for !== todayKey()) return '';
+    const md = RC.lastDone('morning');
+    if (md) return doneHTML(md);
     if (dt.school === false || r === 'free') {
       const ty = RC.typical('free');
       return `<div class="b-card hl"><div class="b-hero"><div><div class="k">No rush today</div><div class="big num">~${ty ? Math.round(ty.ms / 60000) : 30} min</div></div><div class="why">No deadline. Every split still counts toward your bests.</div></div>
@@ -229,7 +247,7 @@
     const os = (b.outfits || []).filter(o => o && o.layers && o.layers.length); if (!os.length) return '';
     let i = Number(LIFE.pref('outfit:' + b.id) || 0); if (!(i >= 0 && i < os.length)) i = 0;
     const o = os[i];
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.shirt}${b.kind === 'evening' ? 'Lay out tonight' : 'Wear today'}</h2><span class="side">${i + 1} of ${os.length}</span></div>
+    return `<div class="b-card"><div class="b-t"><h2>${ICO.shirt}${b.kind === 'evening' ? 'Wear tomorrow' : 'Wear today'}</h2><span class="side">${i + 1} of ${os.length}</span></div>
       <div class="of-art">${outfitSVG(o)}</div>
       <div class="of-pieces">${o.layers.map(p => `<span><i style="background:${col(p.color)}"></i>${E([p.color, p.piece].filter(Boolean).join(' '))}</span>`).join('')}</div>
       ${o.why ? `<p class="b-muted">${E(o.why)}</p>` : ''}
@@ -240,8 +258,11 @@
     const br = b.bring || {}; if (b.dayType && b.dayType.school === false && !(br.extra || []).length && !br.base) return '';
     const items = (br.base || BASE).map(l => ({ label: l })).concat((br.extra || []).map(x => typeof x === 'string' ? { label: x } : x));
     const ticks = LIFE.bringFor(b.for), n = items.filter(x => ticks[x.label]).length;
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.bag}${b.kind === 'evening' ? 'Pack tonight' : 'Bring'}</h2><span class="side num" style="color:${n === items.length ? 'var(--green)' : ''}">${n}/${items.length} packed</span></div>
-      <div class="br-grid">${items.map(x => `<button class="br ${ticks[x.label] ? 'on' : ''}" data-b="bring" data-l="${E(x.label)}"><span class="bx">${ICO.check}</span><span>${E(x.label)}${x.why ? `<small>${E(x.why)}</small>` : ''}</span></button>`).join('')}</div></div>`;
+    const eve = b.kind === 'evening';
+    return `<div class="b-card"><div class="b-t"><h2>${ICO.bag}${eve ? 'Bring tomorrow' : 'Bring'}</h2><span class="side num" style="color:${!eve && n === items.length ? 'var(--green)' : ''}">${eve ? 'Pack in the morning' : `${n}/${items.length} packed`}</span></div>
+      <div class="br-grid">${items.map(x => eve
+        ? `<div class="br view"><span class="bx dot"></span><span>${E(x.label)}${x.why ? `<small>${E(x.why)}</small>` : ''}</span></div>`
+        : `<button class="br ${ticks[x.label] ? 'on' : ''}" data-b="bring" data-l="${E(x.label)}"><span class="bx">${ICO.check}</span><span>${E(x.label)}${x.why ? `<small>${E(x.why)}</small>` : ''}</span></button>`).join('')}</div></div>`;
   }
   function todayHTML(b) {
     const t = b.today || []; if (!t.length) return '';
@@ -365,6 +386,7 @@
     switch (k) {
       case 'start': SHELL.go('routine'); RC.start(a.dataset.r); break;
       case 'night': SHELL.go('routine'); RC.start('night'); break;
+      case 'open-run': SHELL.go('routine'); RC.open(id); break;
       case 'go-caffeine': SHELL.go('caffeine'); break;
       case 'sync-setup': SHELL.go('caffeine'); syncSheet(); break;
       case 'hist': viewId = (LIFE.brief && id === LIFE.brief.id) ? null : id; if (!LIFE.archived(id)) { try { await LIFE.loadArchived(id); } catch (err) { toast('Couldn\'t load that brief'); } } render(); window.scrollTo(0, 0); break;

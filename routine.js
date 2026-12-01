@@ -66,7 +66,8 @@ function normalize(raw){
     trackGaps:s.trackGaps!==false,
     walk:typeof s.walk==='number'?s.walk:20,
     freeWeekends:s.freeWeekends!==false,
-    overrides:pruneOv(s.overrides)
+    overrides:pruneOv(s.overrides),
+    hairWashShower:typeof s.hairWashShower==='number'?s.hairWashShower:null
   };
 }
 let settings=normalize(LIFE.routineSettings());
@@ -75,8 +76,10 @@ let active=ls.get('daily.rc.active',null);
 const sortRuns=a=>a.sort((x,y)=>y.date-x.date);
 sortRuns(runs);
 const saveRunsLocal=()=>{};
-let settingsTimer=null, settingsPending=false;
-function persistSettings(){
+let settingsTimer=null, settingsPending=false, settingsLoaded=!!LIFE.routineSettings();
+function persistSettings(user){
+  if(user)settingsLoaded=true;
+  if(!settingsLoaded)return;
   settingsPending=true; clearTimeout(settingsTimer);
   settingsTimer=setTimeout(()=>{settingsPending=false;LIFE.setRoutineSettings(settings)},600);
 }
@@ -85,8 +88,9 @@ let userSel=false;
 LIFE.on(what=>{
   if(what==='data'||what==='routine'){
     const s2=LIFE.routineSettings();
-    if(s2&&!editing&&!settingsPending)settings=normalize(s2);
+    if(s2&&!editing&&!settingsPending){settings=normalize(s2);settingsLoaded=true}
     runs=sortRuns(LIFE.runsArray());
+    if(!settingsPending)autoPars();
     if(view!=='run')refresh();
   }else if(what==='brief'){
     if(view==='home'&&!editing){if(!userSel)sel=autoPick();refresh()}
@@ -135,7 +139,7 @@ function needFor(r){
   return {need:reqMs(r)+180000,basis:'Step pars plus 3 min of buffer. Gets smarter after 3 runs.'};
 }
 function leaveFor(r,base){const o=settings.overrides[dkey(base)+'|'+r];if(o)return o;const b=briefDay(base);if(b&&b.leaveBy&&b.routine===r)return b.leaveBy;return settings.leave[r]}
-function setLeave(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;if(v===settings.leave[r])delete settings.overrides[k];else settings.overrides[k]=v;persistSettings();refresh()}
+function setLeave(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;if(v===settings.leave[r])delete settings.overrides[k];else settings.overrides[k]=v;persistSettings(true);refresh()}
 function startByFor(r,base,lv){const L=atTime(base,lv||leaveFor(r,base));const n=needFor(r);return {L,need:n.need,basis:n.basis,at:Math.floor((L-n.need)/60000)*60000}}
 function typicalFor(r){
   const own=runs.filter(x=>x.routine===r&&!x.endedEarly).map(x=>x.total);
@@ -143,6 +147,31 @@ function typicalFor(r){
   const fm=runs.filter(x=>fam(x.routine)===fam(r)&&!x.endedEarly).map(x=>x.total);
   if(fm.length)return {ms:median(fm),from:`your ${fm.length} timed mornings`};
   return {ms:allMs(r)+120000,from:'step pars plus 2 min'};
+}
+
+/* ---------- automatic pars (median of every real time) + hair-wash nights ---------- */
+const nightBase=t=>{const d=new Date(t);if(d.getHours()<4)d.setDate(d.getDate()-1);d.setHours(12,0,0,0);return d.getTime()};
+function isHairWash(t){const b=briefDay(nightBase(t));if(b&&typeof b.hairWash==='boolean')return b.hairWash;const d=new Date(nightBase(t)).getDay();return d===3||d===6}
+const showerStep=()=>settings.steps.night.find(s=>/shower/i.test(s.name));
+function hairShowerPar(){const sh=showerStep();const base=sh?sh.target:420;return settings.hairWashShower||base+300}
+function autoPars(){
+  if(editing||!settingsLoaded)return false;
+  let changed=false;
+  for(const f of ['morning','night']){
+    const fl=runs.filter(x=>fam(x.routine)===f&&!x.endedEarly);
+    settings.steps[f].forEach(s=>{
+      const vals=fl.filter(x=>!(x.hairWash&&/shower/i.test(s.name))).map(x=>valOf(x,s)).filter(v=>v!=null);
+      if(vals.length>=3){const t=Math.max(5,Math.round(median(vals)/5000)*5);if(t!==s.target){s.target=t;changed=true}}
+    });
+  }
+  const sh=showerStep();
+  if(sh){
+    const hw=runs.filter(x=>fam(x.routine)==='night'&&x.hairWash&&!x.endedEarly).map(x=>valOf(x,sh)).filter(v=>v!=null);
+    const t=hw.length>=2?Math.max(sh.target,Math.round(median(hw)/5000)*5):sh.target+300;
+    if(settings.hairWashShower!==t){settings.hairWashShower=t;changed=true}
+  }
+  if(changed)persistSettings();
+  return changed;
 }
 
 /* ---------- game: XP, golds, streaks, badges (all derived from runs) ---------- */
@@ -327,7 +356,7 @@ function heroHTML(r){
   }
   return `<section class="hero">
     <div><span class="hk">${r==='night'?'Tonight takes about':'Takes about'}</span><span class="bigtime grad">${Math.round(ty.ms/60000)}<span style="font-size:.42em;letter-spacing:-.02em"> min</span></span><div><span class="count" id="live"></span></div></div>
-    <p class="basis">Based on ${ty.from}. ${r==='free'?'No deadline. Same steps as your school mornings, so every split still counts toward your bests.':'Par is '+fmt(allMs(r))+'.'}</p>
+    <p class="basis">Based on ${ty.from}. ${r==='free'?'No deadline. Same steps as your school mornings, so every split still counts toward your bests.':'Par is '+fmt(allMs(r))+'.'}${r==='night'&&isHairWash(now())?' Hair wash tonight, so the shower par is <b class="mono">'+fmt(hairShowerPar()*1000)+'</b>.':''}</p>
     ${extra}
     <button class="go" data-ract="start">${ICON.play}Start ${r==='night'?'night':'no-rush run'}</button></section>`;
 }
@@ -349,7 +378,7 @@ function parHTML(r){
           <button class="icon" data-ract="down" data-id="${esc(s.id)}" aria-label="Move down" ${i===steps.length-1?'disabled':''}>↓</button>
           <button class="icon del" data-ract="del" data-id="${esc(s.id)}" aria-label="Delete step">✕</button>
         </div></li>`).join('')}</ol>
-      <div class="actions"><button class="btn solid" data-ract="editdone">Save steps</button><button class="btn" data-ract="add">+ Add step</button><button class="btn" data-ract="autopar">Set pars from my real times</button><button class="btn ghost" data-ract="reset">Reset to default</button></div></div>`;
+      <div class="actions"><button class="btn solid" data-ract="editdone">Save steps</button><button class="btn" data-ract="add">+ Add step</button><button class="btn ghost" data-ract="reset">Reset to default</button></div></div>`;
   }
   const ss=stepStats(r);
   const rows=ss.map(x=>{
@@ -358,6 +387,7 @@ function parHTML(r){
   const sumPar=allMs(r), bests=ss.every(x=>x.pb!=null)?ss.reduce((a,x)=>a+x.pb,0):null;
   return `<div class="card" style="padding-block:14px 8px"><table class="par"><thead><tr><th>Step</th><th>Par</th><th>Avg</th><th>Best</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td>Total</td><td>${fmt(sumPar)}</td><td></td><td class="${bests?'gold':''}">${bests?fmt(bests):'–'}</td></tr></tfoot></table></div>
+    <p class="note" style="margin:0">Pars update on their own after every run: each one is the middle of all your real times for that step (once it has 3).${fam(r)==='night'?` Hair-wash nights get their own shower par (<span class="mono">${fmt(hairShowerPar()*1000)}</span>).`:''}</p>
     ${bests?`<p class="note" style="margin:0">Hit every best split in one run and the steps take <b class="mono" style="color:var(--gold)">${fmt(bests)}</b>, before dead time.</p>`:''}${howHTML(r)}`;
 }
 function howHTML(r){
@@ -514,6 +544,7 @@ function startRun(){
   const f=fam(sel), pb={};
   steps.forEach(s=>{const p=G.pb[f+'|'+s.name];if(p)pb[s.name]=p.v});
   active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
+  if(fam(sel)==='night'&&isHairWash(now())){active.hairWash=true;active.steps.forEach(s=>{if(/shower/i.test(s.name))s.target=hairShowerPar()})}
   saveActive();view='run';confirmQuit=false;editing=false;lock();render();
 }
 function advance(){
@@ -550,7 +581,8 @@ function complete(end,early){
   const a=active;
   const res={id:'r'+now(),routine:a.routine,date:a.startedAt,total:Math.max(0,end-a.startedAt),records:a.records,trackGaps:a.trackGaps,leaveBy:a.leaveBy};
   if(early)res.endedEarly=true;
-  runs.unshift(res);sortRuns(runs);saveRunsLocal();pushRun(res);
+  if(a.hairWash)res.hairWash=true;
+  runs.unshift(res);sortRuns(runs);saveRunsLocal();pushRun(res);autoPars();
   active=null;ls.set('daily.rc.active',null);unlock();
   sel=res.routine;viewing=res.id;view='results';delArmed=false;justFinished=true;fixMsg=null;render();window.scrollTo(0,0);
 }
@@ -692,16 +724,16 @@ app.addEventListener('click',e=>{
     case 'sel':sel=id;userSel=true;editing=false;importMsg=null;render();break;
     case 'start':startRun();break;
     case 'leave':setLeave(id,Number(b.dataset.b),b.dataset.v);break;
-    case 'setusual':{const bb=Number(b.dataset.b),v=leaveFor(id,bb);settings.leave[id]=v;delete settings.overrides[dkey(bb)+'|'+id];persistSettings();refresh();break}
+    case 'setusual':{const bb=Number(b.dataset.b),v=leaveFor(id,bb);settings.leave[id]=v;delete settings.overrides[dkey(bb)+'|'+id];persistSettings(true);refresh();break}
     case 'edit':editing=true;render();break;
-    case 'editdone':settings.steps[fam(sel)]=list.filter(s=>s.name.trim());persistSettings();editing=false;render();break;
-    case 'add':list.push({id:'s'+now(),name:'New step',target:60,optional:false});persistSettings();render();break;
-    case 'reset':settings.steps[fam(sel)]=fam(sel)==='night'?mk(NIGHT,'n'+now()):mk(MORNING,'m'+now());persistSettings();render();break;
-    case 'autopar':{G=game();stepStats(sel).forEach(x=>{if(x.vals.length>=3)x.s.target=Math.max(5,Math.round(x.med/5000)*5)});persistSettings();render();break}
-    case 'up':if(i>0){[list[i-1],list[i]]=[list[i],list[i-1]];persistSettings();render()}break;
-    case 'down':if(i>=0&&i<list.length-1){[list[i+1],list[i]]=[list[i],list[i+1]];persistSettings();render()}break;
-    case 'del':if(i>=0){list.splice(i,1);persistSettings();render()}break;
-    case 'day':{const d=Number(id);settings.lateDays=settings.lateDays.includes(d)?settings.lateDays.filter(x=>x!==d):[...settings.lateDays,d];persistSettings();refresh();break}
+    case 'editdone':settings.steps[fam(sel)]=list.filter(s=>s.name.trim());persistSettings(true);editing=false;render();break;
+    case 'add':list.push({id:'s'+now(),name:'New step',target:60,optional:false});persistSettings(true);render();break;
+    case 'reset':settings.steps[fam(sel)]=fam(sel)==='night'?mk(NIGHT,'n'+now()):mk(MORNING,'m'+now());persistSettings(true);render();break;
+    case 'autopar':{G=game();stepStats(sel).forEach(x=>{if(x.vals.length>=3)x.s.target=Math.max(5,Math.round(x.med/5000)*5)});persistSettings(true);render();break}
+    case 'up':if(i>0){[list[i-1],list[i]]=[list[i],list[i-1]];persistSettings(true);render()}break;
+    case 'down':if(i>=0&&i<list.length-1){[list[i+1],list[i]]=[list[i],list[i+1]];persistSettings(true);render()}break;
+    case 'del':if(i>=0){list.splice(i,1);persistSettings(true);render()}break;
+    case 'day':{const d=Number(id);settings.lateDays=settings.lateDays.includes(d)?settings.lateDays.filter(x=>x!==d):[...settings.lateDays,d];persistSettings(true);refresh();break}
     case 'export':exportData();break;
     case 'importfile':importFile();break;
     case 'done':if(now()-active.phaseStart<800)break;done();break;
@@ -745,16 +777,16 @@ app.addEventListener('input',e=>{
     const sec=Math.min(59,Math.max(0,parseInt(document.getElementById('sec-'+s.id).value)||0));
     s.target=m*60+sec;
   }
-  persistSettings();
+  persistSettings(true);
 });
 app.addEventListener('change',e=>{
   const el=e.target;
   if(el.classList&&el.classList.contains('mmss')&&editRun){const v=parseMS(el.value);if(v!=null)eset(Number(el.dataset.i),el.dataset.k,v);render();return}
   if(el.id==='gaps'){settings.trackGaps=el.checked;persistSettings()}
-  else if(el.id==='wkend'){settings.freeWeekends=el.checked;persistSettings();refresh()}
-  else if(el.id==='walk'){settings.walk=Math.max(0,Math.min(90,parseInt(el.value)||0));persistSettings();refresh()}
+  else if(el.id==='wkend'){settings.freeWeekends=el.checked;persistSettings(true);refresh()}
+  else if(el.id==='walk'){settings.walk=Math.max(0,Math.min(90,parseInt(el.value)||0));persistSettings(true);refresh()}
   else if(el.id&&el.id.startsWith('lv-')&&el.value){setLeave(el.dataset.r,Number(el.dataset.b),el.value)}
-  else if(el.id&&el.id.startsWith('leave-')&&el.value){settings.leave[el.id.slice(6)]=el.value;persistSettings();refresh()}
+  else if(el.id&&el.id.startsWith('leave-')&&el.value){settings.leave[el.id.slice(6)]=el.value;persistSettings(true);refresh()}
   else if(el.dataset&&el.dataset.f==='opt'){const s=stepsFor(sel).find(x=>x.id===el.dataset.id);if(s){s.optional=el.checked;persistSettings()}}
 });
 
@@ -764,11 +796,28 @@ window.RC={
   startBy(r,base){try{return startByFor(r,base||now())}catch(e){return null}},
   typical(r){try{return typicalFor(r)}catch(e){return null}},
   isRunning(){return !!active},
+  lastDone(f){
+    const n=new Date(), since=new Date(n);
+    if(f==='morning')since.setHours(4,0,0,0);else{if(n.getHours()<4)since.setDate(since.getDate()-1);since.setHours(17,0,0,0)}
+    const r=runs.find(x=>fam(x.routine)===f&&x.date>=since.getTime());if(!r)return null;
+    G=game();const p=G.per[r.id]||{xp:0,golds:[]};
+    const dead=deadOf(r), tr=r.records.filter((x,i)=>i>0&&timed(x)).length;
+    const c=r.records.filter(timed).map(x=>({name:x.name,over:x.dur-x.target*1000,dur:x.dur,target:x.target*1000}));
+    if(r.trackGaps)c.push({gap:true,over:dead-10000*tr,dur:dead});
+    c.sort((a,b)=>b.over-a.over);const t=c[0];
+    let leak='Every timed step came in on or under par.';
+    if(t&&t.over>0)leak=t.gap?`Dead time between steps added up to <b>${fmt(dead)}</b>.`:`<b>${esc(t.name)}</b> took <b>${fmt(t.dur)}</b> against a ${fmt(t.target)} par.`;
+    return {id:r.id,routine:r.routine,label:R[r.routine].label,total:fmt(r.total),out:clock(outOf(r)),dl:isDl(r),late:isDl(r)?lateOf(r):null,
+      lateText:isDl(r)?(lateOf(r)>60000?mins(lateOf(r))+' late':lateOf(r)<-60000?mins(lateOf(r))+' early':'on time'):null,
+      vsPar:sgn(r.total-parOf(r)),ok:isDl(r)?lateOf(r)<=0:r.total<=parOf(r)+120000,xp:p.xp,golds:(p.golds||[]).length,leak,hairWash:!!r.hairWash};
+  },
+  open(id){viewing=id;view='results';delArmed=false;fixMsg=null;justFinished=false;editing=false;render();window.scrollTo(0,0)},
   label(r){return R[r]?R[r].label:r},
   autoPick(){return autoPick()},
   stepAverages(r){try{G=game();return stepStats(r).map(x=>({name:x.s.name,target:x.s.target,avg:x.avg,best:x.pb}))}catch(e){return []}},
   refresh(){if(view!=='run')refresh()}
 };
+autoPars();
 if(view==='run')lock();
 render();
 })();

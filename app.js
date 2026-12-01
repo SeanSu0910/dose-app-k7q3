@@ -469,7 +469,7 @@ function heatmap(el) {
     for (let d = 0; d < 7; d++) {
       const k = addDays(wk, d); if (k > tk) continue;
       const v = dayVal(k).mg, r = v / lim;
-      const fill = k < first ? 'transparent' : v === 0 ? 'var(--card2)' : r > 1 ? 'var(--warn)' : `rgba(203,166,247,${(.2 + .8 * Math.min(1, r)).toFixed(2)})`;
+      const fill = k < first ? 'transparent' : v === 0 ? 'var(--card2)' : r > 1 ? 'var(--warn)' : `rgba(183,162,201,${(.2 + .8 * Math.min(1, r)).toFixed(2)})`;
       cells += `<rect data-k="${k}" x="${lw + w * (cs + gap)}" y="${16 + d * (cs + gap)}" width="${cs}" height="${cs}" rx="3" fill="${fill}" stroke="${k === tk ? 'var(--ink)' : k < first ? 'var(--line)' : 'none'}" stroke-width="${k === tk ? 1.4 : 1}"/>`;
     }
   }
@@ -647,7 +647,7 @@ VIEWS.stats = () => {
 
     <section class="card"><div class="card-h"><h3>Calendar</h3><span class="readout"></span></div>
       <div class="chart" data-chart="heat"></div>
-      <div class="legend"><span><i style="background:var(--card2)"></i>none</span><span><i style="background:rgba(203,166,247,.4)"></i>low</span><span><i style="background:var(--acc)"></i>near limit</span><span><i style="background:var(--warn)"></i>over</span></div></section>
+      <div class="legend"><span><i style="background:var(--card2)"></i>none</span><span><i style="background:rgba(183,162,201,.4)"></i>low</span><span><i style="background:var(--acc)"></i>near limit</span><span><i style="background:var(--warn)"></i>over</span></div></section>
 
     <section class="card"><div class="card-h"><h3>Pills vs drinks</h3><span class="side">${fmt(s.mg ? s.pillMg / s.mg * 100 : 0)}% pills</span></div>
       <div class="split"><i style="width:${s.mg ? s.pillMg / s.mg * 100 : 0}%;background:var(--acc)"></i><i style="flex:1;background:var(--peach)"></i></div>
