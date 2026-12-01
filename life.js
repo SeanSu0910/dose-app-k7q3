@@ -69,13 +69,15 @@
     return { json: j.content ? JSON.parse(b64dec(j.content)) : null, sha: j.sha };
   }
 
-  let timer = null, busy = false, again = false;
+  let timer = null, busy = false, again = false, fails = 0;
   function schedule(ms = 1500) { if (!ready()) return; clearTimeout(timer); timer = setTimeout(sync, ms); }
   async function sync() {
     if (!ready()) { st.status = 'off'; return; }
+    let retry = false;
     if (busy) { again = true; return; }
     if (!navigator.onLine) { st.status = 'offline'; emit('status'); return; }
     busy = true; st.status = 'busy'; emit('status');
+    const started = t0();
     try {
       for (let i = 0; i < 4; i++) {
         const { json: remote, sha } = await getJSON('life.json');
@@ -85,19 +87,21 @@
         if (stamp(merged) !== before) { D = merged; persist(); emit('data'); }
         if (rem && stamp(rem) === stamp(D)) break;
         const body = JSON.stringify({ message: `life sync ${new Date().toISOString()}`, content: b64enc(JSON.stringify(D)), ...(sha ? { sha } : {}) });
-        const p = await ghFetch(path('life.json'), { method: 'PUT', body });
+        const p = await ghFetch(path('life.json'), { method: 'PUT', body, keepalive: body.length < 60000 });
         if (p.status === 200 || p.status === 201) break;
         if (p.status === 409 || p.status === 422) continue;
         let j = null; try { j = await p.json(); } catch (e) { }
         throw new Error(ghError(p, j));
       }
       await fetchBrief();
-      st.status = 'ok'; st.error = null; st.lastSync = t0();
+      st.status = 'ok'; st.error = null; st.lastSync = t0(); st.upTo = started; fails = 0;
     } catch (e) {
       st.status = navigator.onLine ? 'err' : 'offline'; st.error = e.message || String(e);
+      fails++; retry = true;
     } finally {
       busy = false; persistSt(); emit('status');
       if (again) { again = false; schedule(400); }
+      else if (retry) { retry = false; schedule(Math.min(60e3, 4e3 * 2 ** Math.min(fails - 1, 4))); }
     }
   }
   async function fetchBrief() {
@@ -126,7 +130,7 @@
   }
 
   /* ---------- public API ---------- */
-  function commit(what) { persist(); emit(what || 'data'); schedule(); }
+  function commit(what) { persist(); emit(what || 'data'); schedule(250); }
   window.LIFE = {
     on(fn) { subs.add(fn); return () => subs.delete(fn); },
     get data() { return D; },
@@ -137,6 +141,7 @@
     loadArchived,
     ready,
     sync, schedule,
+    uploaded(a) { return !!(a && (a.status === 'applied' || (st.upTo && a.u < st.upTo))); },
     // routine
     runsArray() { return Object.values(D.routine.runs).filter(r => r && !r.del && r.id); },
     putRun(r) { const c = JSON.parse(JSON.stringify(r)); c.u = t0(); delete c.del; D.routine.runs[c.id] = c; commit('routine'); },
@@ -156,7 +161,9 @@
   };
 
   window.addEventListener('online', () => schedule(300));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schedule(200); });
+  const unsent = () => Object.values(D.answers).some(a => a && a.status === 'new' && !(st.upTo && a.u < st.upTo));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schedule(200); else if (unsent()) { clearTimeout(timer); sync(); } });
+  window.addEventListener('pagehide', () => { if (unsent()) { clearTimeout(timer); sync(); } });
   setInterval(() => { if (document.visibilityState === 'visible') schedule(0); }, 120e3);
   setTimeout(() => schedule(50), 300);
 })();

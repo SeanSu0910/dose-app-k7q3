@@ -70,7 +70,12 @@
     if (!a) return '';
     if (a.status === 'applied') return `<div class="ci-state ok">${E(a.result || 'Done')}</div>`;
     const v = a.value === 'note' ? 'Note sent' : a.value === 'yes' ? 'Marked done' : a.value === 'no' ? 'Marked not yet' : a.value === 'keep' ? 'Keeping it' : a.value === 'move' ? 'Move requested' : a.value === 'drop' ? 'Dropping it' : a.value === 'undo' ? 'Undo requested' : 'Saved';
-    return `<div class="ci-state">${v} · applies ${nextApply()}</div>`;
+    if (!LIFE.uploaded(a)) {
+      const st = LIFE.status, off = !LIFE.ready() || st.status === 'off';
+      const msg = off ? 'only on this phone · set up Sync' : st.status === 'offline' ? 'on your phone · uploads when you\'re online' : st.status === 'err' ? 'on your phone · upload failed, retrying' : 'uploading…';
+      return `<div class="ci-state wait">${v} · ${msg}</div>`;
+    }
+    return `<div class="ci-state">${v} · uploaded · applies ${nextApply()}</div>`;
   }
 
   /* ---------- outfit drawing ---------- */

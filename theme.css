@@ -275,3 +275,4 @@ body{overflow-x:clip;overscroll-behavior-x:none}
 .ci-sent{padding:10px 12px;border-radius:12px;background:rgba(183,162,201,.08);border:1px solid rgba(183,162,201,.18);border-left:3px solid var(--mauve);
   font:600 14.5px/1.4 var(--font);color:var(--sub1);overflow-wrap:anywhere;white-space:pre-wrap}
 .ci b,.pl b{display:block}
+.ci-state.wait{color:var(--yellow)}
