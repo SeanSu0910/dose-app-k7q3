@@ -268,3 +268,6 @@ body{overflow-x:clip;overscroll-behavior-x:none}
 .k-greek span{text-transform:none;letter-spacing:.08em;font:italic 400 14px/1 ui-serif,"New York",Georgia,serif;color:var(--sub0)}
 .b-stale .b-btn{white-space:nowrap;flex:none}
 .uni .l{text-wrap:pretty}
+/* toast: even padding when there's no Undo button */
+#toast.toast{padding:12px 20px;justify-content:center;text-align:center}
+#toast.toast:has(.toast-btn:not([hidden])){padding:10px 10px 10px 20px}
