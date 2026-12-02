@@ -321,3 +321,22 @@ textarea.inp{height:auto;min-height:150px;padding:12px 14px;line-height:1.5;resi
   .dz .tab svg{width:19px;height:19px}
   .dz .view{padding-bottom:calc(var(--sab) + 80px)}
 }
+
+/* Keurig tile — buttons like the brewer's panel (v3.5.3) */
+.dz .ktile{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;cursor:default}
+.dz .ktile .tile-main{flex:1 1 130px;padding:16px 8px 14px 16px}
+.dz .ktile .ksub{font:600 12.5px/1.35 var(--font);color:var(--sub0);margin-top:2px}
+.dz .kpanel{flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:14px 14px 14px 6px;margin-left:auto}
+.dz .kstrong{height:34px;border-radius:10px;border:1px solid var(--s1);background:var(--crust);color:var(--sub1);font:800 12px/1 var(--font);letter-spacing:.08em}
+.dz .kstrong[aria-pressed="true"]{background:var(--peach);border-color:var(--peach);color:var(--crust)}
+.dz .krow{display:grid;grid-template-columns:repeat(3,52px);gap:8px}
+.dz .kbtn{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--crust);border:1px solid var(--s1);color:var(--text);padding:0;transition:transform .12s}
+.dz .kbtn:active{transform:scale(.9);background:var(--peach);color:var(--crust)}
+.dz .kbtn.last{border-color:var(--peach);box-shadow:0 0 0 1px var(--peach) inset}
+.dz .kbtn svg{width:26px;height:26px}
+.dz .kiced{font:800 11.5px/1 var(--font);letter-spacing:.02em}
+.dz .szb .ml{display:flex;align-items:center;gap:5px}
+.dz .kic{display:inline-grid;place-items:center;width:20px;height:20px}
+.dz .kic svg{width:20px;height:20px}
+.dz .kic .kiced{font-size:9px}
+@media (max-width:519px){.dz .ktile .tile-main{flex-basis:100%;padding-bottom:4px}.dz .kpanel{margin:0 auto;padding:10px 16px 16px}.dz .krow{grid-template-columns:repeat(3,58px);gap:14px}.dz .kbtn{width:58px;height:58px}}

@@ -27,8 +27,22 @@ const SIZE_PRESETS = [250, 355, 444, 458, 473, 500, 710];
 const MINI = 'mini 355 mL value scaled from the 473 mL label';
 const BIG = '710 mL resealable can — same caffeine as the 473 (Canadian cap)';
 /* Keurig brew sizes 4/6/8/10/12 oz, stored as mL (12 oz = 354 so it never collides with a 355 mL can) */
-const KOZ = { 118: '4 oz', 177: '6 oz', 237: '8 oz', 296: '10 oz', 354: '12 oz' };
-const KSIZES = mg => [[118, mg], [177, mg], [237, mg], [296, mg], [354, mg]];
+const KOZ = { 118: '4 oz', 119: 'Iced', 177: '6 oz', 237: '8 oz', 296: '10 oz', 354: '12 oz' };
+const KSIZES = mg => [[118, mg], [119, mg], [177, mg], [237, mg], [296, mg], [354, mg]];
+/* the brew buttons, drawn like the K-Elite panel (top row 4 oz · 6 oz · Iced, bottom row 8 · 10 · 12 oz) */
+const KH = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"';
+const KICON = {
+  118: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.5 9.5h8v3.2a4 4 0 0 1-4 4 4 4 0 0 1-4-4z"/><path ${KH} d="M15.5 10.6h1a1.7 1.7 0 0 1 0 3.4h-1.2"/></svg>`,
+  177: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 8h10.5v3.6a5.25 5.25 0 0 1-10.5 0z"/><path ${KH} d="M16.5 9.2h1.1a1.9 1.9 0 0 1 0 3.8h-1.4M3.5 18.2h16.5"/></svg>`,
+  119: `<span class="kiced">ICED</span>`,
+  237: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.5 6.5h9.5v10.8a2.2 2.2 0 0 1-2.2 2.2H8.7a2.2 2.2 0 0 1-2.2-2.2z"/><path ${KH} d="M16 9h1.3a2.4 2.4 0 0 1 0 4.8H16"/></svg>`,
+  296: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5.5 4.5h11v13.3a2.2 2.2 0 0 1-2.2 2.2H7.7a2.2 2.2 0 0 1-2.2-2.2z"/><path ${KH} d="M16.5 7.5h1.3a2.6 2.6 0 0 1 0 5.2h-1.3"/></svg>`,
+  354: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.5 2.5h8.2l-1 18.3a1 1 0 0 1-1 .9H9.5a1 1 0 0 1-1-.9z"/><path ${KH} d="M15.6 5.5h1.2a1.7 1.7 0 0 1 1.7 1.7v3.3a1.7 1.7 0 0 1-1.7 1.7h-1.6"/></svg>`,
+};
+const KROWS = [[118, 177, 119], [237, 296, 354]];
+const isK = d => d && d.id && d.id.startsWith('c-kc-');
+const sizeHTML = ml => KICON[ml] ? `<span class="kic">${KICON[ml]}</span><span class="koz">${KOZ[ml]}</span>` : esc(fmtMl(ml));
+let kStrong = (() => { try { return localStorage.getItem('kairos.kstrong') === '1'; } catch (e) { return false; } })();
 const KNOTE = 'Kirkland doesn\u2019t publish a number. Keurig puts K-Cups at 75\u2013150 mg and dark roasts sit lower, so ~100 mg is an estimate. Brew size only changes how much water goes through the same pod: same caffeine, just weaker or stronger tasting.';
 const CATALOG = [
   ['c-kc-pacific', 'Kirkland', 'K-Cup', 'Pacific Bold', 'zero', KSIZES(100), 1, KNOTE],
@@ -523,6 +537,15 @@ VIEWS.today = () => {
     },
     quick: () => {
       const tiles = quickList().map(id => S.drinks[id]).map(d => {
+        if (d.id === 'c-kc-pacific') {
+          const sd = kStrong ? (S.drinks['c-kc-pacific-strong'] || d) : d, last = defaultSize(d).ml;
+          return `<div class="tile ktile ${tintOf(d.brand)}" data-id="${d.id}">
+            <div class="tile-main"><span class="t-brand">${esc(d.brand)} · K-Cup</span><span class="t-name">Pacific Bold</span>
+              <span class="ksub">~${sizeOf(sd, last).mg} mg${kStrong ? ' · Strong' : ''} · same at any size. Tap the button you pressed.</span></div>
+            <div class="kpanel"><button class="kstrong" data-act="k-strong" aria-pressed="${kStrong}">STRONG</button>
+              ${KROWS.map(r => `<div class="krow">${r.map(ml => `<button class="kbtn ${ml === last ? 'last' : ''}" data-act="k-log" data-ml="${ml}" aria-label="Log ${KOZ[ml]} brew">${KICON[ml]}</button>`).join('')}</div>`).join('')}
+            </div></div>`;
+        }
         const z = defaultSize(d), multi = d.sizes.length > 1;
         return `<div class="tile ${tintOf(d.brand)}" data-id="${d.id}" data-act="quick-drink" role="button" tabindex="0">
           <div class="tile-main">
@@ -858,7 +881,7 @@ function groupedHTML(list, rowFn) {
 }
 const sugarBadge = d => `<span class="sug ${d.sugar}">${SUGAR_LABEL[d.sugar] || ''}</span>`;
 function sizeBtns(d, selMl, attr) {
-  return d.sizes.map(z => `<button class="szb ${selMl !== undefined && (z.ml || null) === (selMl || null) ? 'on' : ''}" ${attr}="${d.id}" data-ml="${z.ml || ''}"><span class="ml">${fmtMl(z.ml)}</span><span class="mg">${z.mg}<small>mg</small></span></button>`).join('');
+  return d.sizes.map(z => `<button class="szb ${selMl !== undefined && (z.ml || null) === (selMl || null) ? 'on' : ''}" ${attr}="${d.id}" data-ml="${z.ml || ''}"><span class="ml">${sizeHTML(z.ml)}</span><span class="mg">${z.mg}<small>mg</small></span></button>`).join('');
 }
 function pickerTop(ps) {
   return `<input class="inp" data-q type="search" placeholder="Search drinks, e.g. “mango” or “reign”" value="${esc(ps.q)}" autocomplete="off">
@@ -945,7 +968,7 @@ function librarySheet() {
       <div class="drow-top"><button class="drow-name" style="text-align:left" data-edit="${d.id}">${esc(drinkName(d))}<small>${SUGAR_LABEL[d.sugar]}${d.price ? ' · ' + money(d.price) : ''}${d.cat ? '' : ' · edited'}</small></button>
         <button class="icon-btn heart ${fav ? 'on' : ''}" data-fav="${d.id}" aria-label="Favourite">${fav ? '♥' : '♡'}</button>
         <button class="icon-btn pin ${pin ? 'on' : ''}" data-pin="${d.id}" aria-label="Quick add">⚡</button></div>
-      <div class="dsizes">${d.sizes.map(z => `<span class="szb"><span class="ml">${fmtMl(z.ml)}</span><span class="mg">${z.mg}<small>mg</small></span></span>`).join('')}</div>
+      <div class="dsizes">${d.sizes.map(z => `<span class="szb"><span class="ml">${sizeHTML(z.ml)}</span><span class="mg">${z.mg}<small>mg</small></span></span>`).join('')}</div>
       ${d.note ? `<div class="muted" style="font-size:12.5px;font-weight:700;margin-top:8px">${esc(d.note)}</div>` : ''}</div>`;
   });
   const redrawList = () => { const l = root.querySelector('.dlist'); if (l) l.innerHTML = listHTML(); };
@@ -1254,6 +1277,12 @@ const ACT = {
   'new-bottle': () => { const n = S.settings.bottleSize; put('stock', { id: uid(), type: 'set', n, ts: now(), note: 'New bottle' }); bump(); commit(); toast(`New bottle · ${n} pills`); },
   'set-stock': () => stockSheet(),
   'del-stock': a => { const id = a.dataset.id; del('stock', id); bump(); commit(); toast('Removed', () => { put('stock', { ...S.stock[id], del: false }); bump(); commit(); }); },
+  'k-strong': () => { if (ui.arrange) return; kStrong = !kStrong; try { localStorage.setItem('kairos.kstrong', kStrong ? '1' : '0'); } catch (e) { } render(); },
+  'k-log': a => {
+    if (ui.arrange) return;
+    const ml = +a.dataset.ml, id = kStrong && S.drinks['c-kc-pacific-strong'] ? 'c-kc-pacific-strong' : 'c-kc-pacific';
+    setLayout('sz', { ...S.layout.sz, 'c-kc-pacific': ml, 'c-kc-pacific-strong': ml }); addDrink(id, ml);
+  },
   'cycle-size': a => {
     if (ui.arrange) return;
     const d = S.drinks[a.dataset.id]; if (!d || d.sizes.length < 2) return;
