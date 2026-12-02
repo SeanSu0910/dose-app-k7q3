@@ -489,7 +489,8 @@ function renderRun(){
   const quit=confirmQuit?`<div class="confirm"><b>Quit this run?</b><span class="sub">Nothing from this run gets saved.</span><div class="actions"><button class="btn danger" data-ract="quityes">Quit and discard</button><button class="btn" data-ract="quitno">Keep going</button></div></div>`:'';
   const p=(a.pb||{})[s.name];
   app.innerHTML=`<div class="run">
-    <div class="island"><span class="dot">${ICON[a.routine]}</span><span>${a.idx+1}/${total}</span><span class="sep"></span><span class="mono" id="total">0:00</span><span class="dchip" id="delta">±0:00</span></div>
+    <div class="runtop"><button class="minbtn" data-ract="minimize" aria-label="Minimize: keep the timer running and read your brief"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="island"><span class="dot">${ICON[a.routine]}</span><span>${a.idx+1}/${total}</span><span class="sep"></span><span class="mono" id="total">0:00</span><span class="dchip" id="delta">±0:00</span></div><span></span></div>
     <div class="dots">${dots}</div>
     ${dl?'<div class="pace" id="pace"></div>':''}
     ${forgot}
@@ -540,6 +541,51 @@ function tick(){
   }
 }
 setInterval(tick,250);
+
+/* ---------- minimized run: bar above the bottom nav on Brief / Caffeine / Settings ---------- */
+const mini=document.getElementById('mini');let miniKey='';
+function miniOn(){return !!(active&&mini&&window.SHELL&&SHELL.section!=='routine')}
+function renderMini(){
+  if(!mini)return;
+  const on=miniOn();
+  if(mini.hidden===on){mini.hidden=!on;document.body.classList.toggle('mini-on',on);if(!on)miniKey=''}
+  if(!on)return;
+  const a=active, s=a.steps[a.idx], isGap=a.phase==='gap', last=a.idx===a.steps.length-1, dl=R[a.routine].dl;
+  const key=[a.routine,a.idx,a.phase,a.phaseStart].join('|');
+  if(key!==miniKey){
+    miniKey=key;
+    const btn=isGap?'Start':(last?(dl?'Out':'Finish'):'Done');
+    mini.dataset.r=a.routine;
+    mini.innerHTML=`<button class="mini-open" data-mact="open" aria-label="Open ${esc(R[a.routine].label)} routine">
+        <span class="dot">${ICON[a.routine]}</span>
+        <span class="mini-txt"><b>${isGap?'Up next · ':''}${esc(s.name)}</b><small id="mini-sub">Step ${a.idx+1}/${a.steps.length}</small></span>
+        <span class="mini-clock mono" id="mini-clock">0:00</span></button>
+      <button class="mini-act ${isGap?'gap':''}" data-mact="${isGap?'begin':'done'}">${btn}</button>
+      <i class="mini-bar"><i id="mini-fill"></i></i>`;
+  }
+  const t=now(), el=t-a.phaseStart, c=document.getElementById('mini-clock'), sub=document.getElementById('mini-sub'), f=document.getElementById('mini-fill');
+  if(c)c.textContent=fmt(el);
+  if(isGap){
+    if(c)c.classList.remove('over');
+    if(sub)sub.textContent=`Step ${a.idx+1}/${a.steps.length} · dead time`;
+    if(f){f.style.width=Math.min(100,el/600)+'%';f.className='gap'}
+  }else{
+    const T=s.target*1000, over=el>T;
+    if(c)c.classList.toggle('over',over);
+    if(sub)sub.textContent=`Step ${a.idx+1}/${a.steps.length} · `+(over?`+${fmt(el-T)} over par`:`${fmt(T-el)} left`);
+    if(f){f.style.width=(T?Math.min(100,el/T*100):100)+'%';f.className=over?'over':''}
+  }
+}
+if(mini)mini.addEventListener('click',e=>{
+  const b=e.target.closest('[data-mact]');if(!b||!active)return;
+  const act=b.dataset.mact, last=active.idx===active.steps.length-1;
+  if(act==='open'){SHELL.go('routine');return}
+  if(now()-active.phaseStart<800)return;
+  if(act==='begin')begin();
+  else if(act==='done'){if(last){done();SHELL.go('routine');return}done()}
+  miniKey='';renderMini();
+});
+setInterval(renderMini,250);
 setInterval(()=>{if(view==='home')liveLine()},15000);
 
 function saveActive(){ls.set('daily.rc.active',active)}
@@ -753,6 +799,7 @@ app.addEventListener('click',e=>{
     case 'out':finishAt(now());break;
     case 'endat':{const v=document.getElementById('forgotat').value;if(!v)break;let t=atTime(active.phaseStart,v);if(t<active.phaseStart-12*3600000)t+=86400000;finishAt(t);break}
     case 'keep':active.forgotDismissed=active.phaseStart;saveActive();render();break;
+    case 'minimize':if(window.SHELL)SHELL.go('brief');break;
     case 'quit':confirmQuit=true;render();break;
     case 'quitno':confirmQuit=false;render();break;
     case 'quityes':sel=active.routine;active=null;ls.set('daily.rc.active',null);unlock();confirmQuit=false;view='home';render();break;
@@ -821,7 +868,8 @@ window.RC={
   label(r){return R[r]?R[r].label:r},
   autoPick(){return autoPick()},
   stepAverages(r){try{G=game();return stepStats(r).map(x=>({name:x.s.name,target:x.s.target,avg:x.avg,best:x.pb}))}catch(e){return []}},
-  refresh(){if(view!=='run')refresh()}
+  refresh(){if(view!=='run')refresh()},
+  mini(){renderMini()}
 };
 autoPars();
 if(view==='run')lock();

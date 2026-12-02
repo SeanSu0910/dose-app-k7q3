@@ -304,3 +304,8 @@
 #rv .absorb{text-align:left; background:color-mix(in srgb, var(--acc) 10%, var(--crust)); border:1px dashed color-mix(in srgb, var(--acc) 45%, var(--s1)); color:var(--sub1); border-radius:12px; padding:9px 12px; font-size:13.5px; line-height:1.4}
 #rv .absorb b{color:var(--acc)}
 #rv .fixrow input{background:var(--crust); border:1px solid var(--s1); border-radius:10px; padding:8px 10px; font-family:var(--f-mono)}
+/* minimize (v3.5) */
+#rv .runtop{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px}
+#rv .runtop .island{justify-self:center}
+#rv .minbtn{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;border:1px solid var(--line2,rgba(255,255,255,.12));background:var(--s0,#2a2839);color:var(--sub1,#d0cedb);padding:0}
+#rv .minbtn svg{width:22px;height:22px}

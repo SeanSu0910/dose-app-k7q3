@@ -157,6 +157,8 @@
     setBring(date, items) { D.bring[date] = { items, u: t0() }; commit('bring'); },
     pref(k) { return D.prefs[k] ? D.prefs[k].v : undefined; },
     setPref(k, v) { D.prefs[k] = { v, u: t0() }; commit('prefs'); },
+    // whole-file import (Settings › Import backup): merge, last write wins per record, never deletes
+    importData(d) { D = merge(D, normalize(JSON.parse(JSON.stringify(d)))); commit('data'); },
     ymd,
   };
 

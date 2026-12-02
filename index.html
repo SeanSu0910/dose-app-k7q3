@@ -23,7 +23,8 @@
 
 <header class="shell-top">
   <div class="shell-title"><small id="shell-date"></small><b id="shell-name">Brief</b></div>
-  <button class="sync-pill" data-act="sync-now" aria-label="Sync status"><i class="dot"></i><span class="sync-label">Local</span></button>
+  <div class="shell-act"><button class="sync-pill" data-act="sync-now" aria-label="Sync status"><i class="dot"></i><span class="sync-label">Local</span></button>
+  <button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg></button></div>
 </header>
 
 <section class="sec" id="sec-brief" aria-label="Brief"><div id="brief"></div></section>
@@ -43,6 +44,10 @@
   </div>
 </section>
 
+<section class="sec" id="sec-settings" aria-label="Settings"><div id="kset"></div></section>
+
+<div class="mini" id="mini" hidden role="region" aria-label="Running routine"></div>
+
 <nav class="mnav" aria-label="App sections">
   <button data-sec="brief" aria-label="Brief"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8.5h8M8 12.5h8M8 16.5h5"/></svg><span>Brief</span></button>
   <button data-sec="routine" aria-label="Routine"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.4 1.6M9.5 2.8h5"/></svg><span>Routine</span></button>
@@ -61,6 +66,7 @@
 <script src="life.js"></script>
 <script src="brief.js"></script>
 <script src="routine.js"></script>
+<script src="settings.js"></script>
 <script src="shell.js"></script>
 </body>
 </html>
