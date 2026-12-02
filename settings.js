@@ -1,8 +1,9 @@
 /* Kairos — main Settings: app version + what's new, update check, sync status, export / import everything. */
-const KAIROS_VERSION = '3.5.0'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
+const KAIROS_VERSION = '3.5.1'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
 const KAIROS_NEW = {
-  version: '3.5.0', date: 'Dec 1, 2026',
+  version: '3.5.1', date: 'Dec 1, 2026',
   items: [
+    'Night routine: pick Whenever (no finish time) or Done by a bedtime like 11:30 PM or 12 AM. You get a start-by time, and the timer shows how much spare time you have. The morning Leave by / Get there by picker no longer shows on Night.',
     'Minimize a running routine: tap the ⌄ at the top of the timer. A bar with the step and its timer sits above the bottom nav while you read the Brief. Tap Done or Start right from the bar, or tap the bar to open the full timer again.',
     'This Settings page (gear, top right): app version, update check, sync status, and one backup file with all your data.',
     'Briefs now ask "Did you finish …?" for your DO: blocks. Tapping Yes ticks off the DO and its DUE in your calendar.',

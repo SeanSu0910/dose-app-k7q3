@@ -68,7 +68,9 @@ function normalize(raw){
     freeWeekends:s.freeWeekends!==false,
     overrides:pruneOv(s.overrides),
     hairWashShower:typeof s.hairWashShower==='number'?s.hairWashShower:null,
-    timeMode:s.timeMode==='arrive'?'arrive':'leave'
+    timeMode:s.timeMode==='arrive'?'arrive':'leave',
+    nightMode:s.nightMode==='by'?'by':'any',
+    nightBy:/^\d\d:\d\d$/.test(s.nightBy||'')?s.nightBy:'23:30'
   };
 }
 let settings=normalize(LIFE.routineSettings());
@@ -142,6 +144,24 @@ function needFor(r){
 function leaveFor(r,base){const o=settings.overrides[dkey(base)+'|'+r];if(o)return o;const b=briefDay(base);if(b&&b.leaveBy&&b.routine===r)return b.leaveBy;return settings.leave[r]}
 function setLeave(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;if(v===settings.leave[r])delete settings.overrides[k];else settings.overrides[k]=v;persistSettings(true);refresh()}
 function startByFor(r,base,lv){const L=atTime(base,lv||leaveFor(r,base));const n=needFor(r);return {L,need:n.need,basis:n.basis,at:Math.floor((L-n.need)/60000)*60000}}
+/* night "done by": the time belongs to tonight (an after-midnight time means tomorrow's early hours) */
+function nightTarget(t){
+  t=t||now();const d=new Date(t),h=d.getHours(),[th]=settings.nightBy.split(':').map(Number);
+  let T=atTime(t,settings.nightBy);
+  if(h>=12&&th<12)T+=86400000;        // evening now, target after midnight
+  else if(h<4&&th>=12)T-=86400000;    // after midnight now, target was last evening
+  return T;
+}
+function nightPick(){
+  const by=settings.nightMode==='by', T=nightTarget(), ty=typicalFor('night');
+  const opts=['22:30','23:00','23:30','00:00','00:30'], custom=!opts.includes(settings.nightBy);
+  const lbl=v=>clock(atTime(now(),v)).replace(/:00(?=\s)/,'');
+  return `<div class="lpick"><div class="tmode" role="group" aria-label="Finish time"><button data-ract="nmode" data-v="any" aria-pressed="${!by}">Whenever</button><button data-ract="nmode" data-v="by" aria-pressed="${by}">Done by</button></div>
+    ${by?`<div class="chips">${opts.map(v=>`<button class="lchip" data-ract="nby" data-v="${v}" aria-pressed="${v===settings.nightBy}">${esc(lbl(v))}</button>`).join('')}
+      <label class="lchip custom ${custom?'on':''}" for="nby-c"><input type="time" id="nby-c" value="${esc(settings.nightBy)}" aria-label="Custom finish time"><small>custom</small></label></div>
+    <span class="note">Done by <b class="mono">${clock(T)}</b> · start by <b class="mono">${clock(Math.floor((T-ty.ms)/60000)*60000)}</b></span>`
+    :`<span class="note">No finish time. Start whenever you're ready.</span>`}</div>`;
+}
 function typicalFor(r){
   const own=runs.filter(x=>x.routine===r&&!x.endedEarly).map(x=>x.total);
   if(own.length)return {ms:median(own),from:`your ${own.length} ${R[r].label.toLowerCase()} run${own.length>1?'s':''}`};
@@ -305,6 +325,12 @@ function doorSVG(list,r){
 function liveLine(){
   const el=document.getElementById('live');if(!el)return;
   const r=sel, t=now();
+  if(r==='night'&&settings.nightMode==='by'){
+    const ty=typicalFor(r), T=nightTarget(t), slack=T-ty.ms-t;
+    if(slack>=60000){el.className='count good';el.innerHTML=`Start by <b class="mono">${clock(Math.floor((T-ty.ms)/60000)*60000)}</b>`}
+    else if(slack>-60000){el.className='count good';el.textContent='Start now, right on time'}
+    else{el.className='count bad';el.textContent=`${mins(-slack)} late if you start now`}
+    return}
   if(!R[r].dl){const ty=typicalFor(r);el.className='count';el.innerHTML=`Start now, done by <b class="mono">${clock(t+ty.ms)}</b>`;return}
   const sb=startByFor(r,t);
   if(t>sb.L+3600000||sb.L-t>4*3600000){el.className='count';el.textContent=`Leave ${clock(sb.L)} · arrive ${clock(sb.L+settings.walk*60000)}`;return}
@@ -356,12 +382,13 @@ function heroHTML(r){
   if(r==='night'){
     const base=new Date(); if(base.getHours()>=4)base.setDate(base.getDate()+1); base.setHours(12,0,0,0);
     const tr=routineFor(base), dayName=base.toLocaleDateString([], {weekday:'long'});
-    if(R[tr].dl){const sb=startByFor(tr,base.getTime());extra=`<div class="tmrw" style="--tc:${tr==='late'?'var(--sapphire)':'var(--peach)'}"><span class="ic">${ICON.alarm}</span><span class="t">${dayName} is a <b>${R[tr].label.toLowerCase()}</b>. Set your alarm for <b class="mono">${clock(sb.at-5*60000)}</b> and get up on the first one. That leaves 5 min to get out of bed before your <span class="mono">${clock(sb.at)}</span> start.</span></div>${leavePick(tr,base.getTime())}`}
+    if(R[tr].dl){const sb=startByFor(tr,base.getTime());extra=`<div class="tmrw" style="--tc:${tr==='late'?'var(--sapphire)':'var(--peach)'}"><span class="ic">${ICON.alarm}</span><span class="t">${dayName} is a <b>${R[tr].label.toLowerCase()}</b>. Set your alarm for <b class="mono">${clock(sb.at-5*60000)}</b> and get up on the first one. That leaves 5 min to get out of bed before your <span class="mono">${clock(sb.at)}</span> start.</span></div>`}
     else extra=`<div class="tmrw" style="--tc:var(--green)"><span class="ic">${ICON.free}</span><span class="t">${dayName} is a <b>no-rush</b> day. No alarm needed.</span></div>`;
   }
   return `<section class="hero">
     <div><span class="hk">${r==='night'?'Tonight takes about':'Takes about'}</span><span class="bigtime grad">${Math.round(ty.ms/60000)}<span style="font-size:.42em;letter-spacing:-.02em"> min</span></span><div><span class="count" id="live"></span></div></div>
     <p class="basis">Based on ${ty.from}. ${r==='free'?'No deadline. Same steps as your school mornings, so every split still counts toward your bests.':'Par is '+fmt(allMs(r))+'.'}${r==='night'&&isHairWash(now())?' Hair wash tonight, so the shower par is <b class="mono">'+fmt(hairShowerPar()*1000)+'</b>.':''}</p>
+    ${r==='night'?nightPick():''}
     ${extra}
     <button class="go" data-ract="start">${ICON.play}Start ${r==='night'?'night':'no-rush run'}</button></section>`;
 }
@@ -492,7 +519,7 @@ function renderRun(){
     <div class="runtop"><button class="minbtn" data-ract="minimize" aria-label="Minimize: keep the timer running and read your brief"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="island"><span class="dot">${ICON[a.routine]}</span><span>${a.idx+1}/${total}</span><span class="sep"></span><span class="mono" id="total">0:00</span><span class="dchip" id="delta">±0:00</span></div><span></span></div>
     <div class="dots">${dots}</div>
-    ${dl?'<div class="pace" id="pace"></div>':''}
+    ${dl||a.doneBy?'<div class="pace" id="pace"></div>':''}
     ${forgot}
     <div class="stage">
       <div class="ringwrap"><svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--acc)"/><stop offset="1" style="stop-color:var(--acc2)"/></linearGradient></defs><circle class="rb" cx="100" cy="100" r="88"/><circle class="rf ${isGap?'gap':''}" id="rf" cx="100" cy="100" r="88" transform="rotate(-90 100 100)" stroke-dasharray="${CIRC.toFixed(1)}" stroke-dashoffset="${CIRC.toFixed(1)}"/></svg>
@@ -519,8 +546,11 @@ function tick(){
   if(pace){
     let rem=a.phase==='step'?Math.max(0,cur.target*1000-el):(cur.optional?0:cur.target*1000);
     for(let i=a.idx+1;i<a.steps.length;i++)if(!a.steps[i].optional)rem+=a.steps[i].target*1000;
+    if(a.doneBy){const sl=a.doneBy-(t+rem);pace.innerHTML=`<span>On pace: done <b class="mono">${clock(t+rem)}</b> · target ${clock(a.doneBy)}</span><span class="chip ${sl>=0?'ok':'over'}">${sl>=0?mins(sl)+' spare':mins(sl)+' late'}</span>`}
+    else{
     const fin=t+rem, L=atTime(a.startedAt,a.leaveBy), slack=L-fin;
     pace.innerHTML=`<span>On pace: out <b class="mono">${clock(fin)}</b> · class ${clock(fin+settings.walk*60000)}</span><span class="chip ${slack>=0?'ok':'over'}">${slack>=0?mins(slack)+' spare':mins(slack)+' late'}</span>`;
+    }
   }
   if(!c)return;
   c.textContent=fmt(el);
@@ -594,7 +624,7 @@ function startRun(){
   G=game();
   const f=fam(sel), pb={};
   steps.forEach(s=>{const p=G.pb[f+'|'+s.name];if(p)pb[s.name]=p.v});
-  active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
+  active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,doneBy:sel==='night'&&settings.nightMode==='by'?nightTarget():null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
   if(fam(sel)==='night'&&isHairWash(now())){active.hairWash=true;active.steps.forEach(s=>{if(/shower/i.test(s.name))s.target=hairShowerPar()})}
   saveActive();view='run';confirmQuit=false;editing=false;lock();render();
 }
@@ -772,6 +802,8 @@ app.addEventListener('click',e=>{
   const b=e.target.closest('[data-ract]');if(!b)return;
   const act=b.dataset.ract, id=b.dataset.id, list=stepsFor(sel), i=list.findIndex(s=>s.id===id);
   switch(act){
+    case 'nmode':settings.nightMode=b.dataset.v==='by'?'by':'any';persistSettings(true);refresh();break;
+    case 'nby':settings.nightBy=b.dataset.v;settings.nightMode='by';persistSettings(true);refresh();break;
     case 'tmode':settings.timeMode=b.dataset.v==='arrive'?'arrive':'leave';persistSettings(true);refresh();break;
     case 'sel':sel=id;userSel=true;editing=false;importMsg=null;render();break;
     case 'start':startRun();break;
@@ -839,6 +871,7 @@ app.addEventListener('change',e=>{
   else if(el.id==='wkend'){settings.freeWeekends=el.checked;persistSettings(true);refresh()}
   else if(el.id==='walk'){settings.walk=Math.max(0,Math.min(90,parseInt(el.value)||0));persistSettings(true);refresh()}
   else if(el.id&&el.id.startsWith('lv-')&&el.value){const bb=Number(el.dataset.b);let v=el.value;if(el.dataset.mode==='arrive')v=hhmm(atTime(bb,v)-settings.walk*60000);setLeave(el.dataset.r,bb,v)}
+  else if(el.id==='nby-c'&&el.value){settings.nightBy=el.value;settings.nightMode='by';persistSettings(true);refresh()}
   else if(el.id&&el.id.startsWith('leave-')&&el.value){settings.leave[el.id.slice(6)]=el.value;persistSettings(true);refresh()}
   else if(el.dataset&&el.dataset.f==='opt'){const s=stepsFor(sel).find(x=>x.id===el.dataset.id);if(s){s.optional=el.checked;persistSettings()}}
 });
