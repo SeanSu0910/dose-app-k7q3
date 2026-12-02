@@ -94,7 +94,7 @@ button.side{color:var(--mauve)}
 .dz .trio>div{background:var(--base);border-radius:14px;padding:13px 14px;min-width:0}
 .dz .trio .v{font:800 24px/1.05 var(--font);margin-top:5px;white-space:nowrap}
 .dz .trio .v small{font:700 12px var(--font);color:var(--sub0);margin-left:2px}
-.dz .quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dz .quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;grid-auto-flow:row dense}
 .dz .stat{background:var(--base);border-radius:14px;padding:15px 16px;min-width:0}
 .dz .stat .v{font:800 32px/1 var(--font);margin-top:6px;letter-spacing:-.02em;white-space:nowrap}
 .dz .stat .v small{font:700 13px var(--font);color:var(--sub0);margin-left:3px;letter-spacing:0}
@@ -340,3 +340,13 @@ textarea.inp{height:auto;min-height:150px;padding:12px 14px;line-height:1.5;resi
 .dz .kic svg{width:20px;height:20px}
 .dz .kic .kiced{font-size:9px}
 @media (max-width:519px){.dz .ktile .tile-main{flex-basis:100%;padding-bottom:4px}.dz .kpanel{margin:0 auto;padding:10px 16px 16px}.dz .krow{grid-template-columns:repeat(3,58px);gap:14px}.dz .kbtn{width:58px;height:58px}}
+
+/* jasmine tea tile (v3.5.4) */
+.dz .tpanel{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:14px 14px 14px 6px;margin-left:auto;min-width:230px}
+.dz .tstep{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:6px;background:var(--crust);border:1px solid var(--s1);border-radius:14px;padding:4px}
+.dz .tstep button{height:44px;border-radius:11px;background:var(--s0);color:var(--text);font:800 22px/1 var(--font);border:0}
+.dz .tg{text-align:center;font:600 13px/1 var(--font);color:var(--sub0)} .dz .tg b{font:800 22px/1 var(--font);color:var(--text);margin-right:3px}
+.dz .tbtn{min-height:46px;border-radius:13px;border:1px solid var(--s1);background:var(--crust);color:var(--text);font:800 14.5px/1.2 var(--font);padding:8px 12px}
+.dz .tbtn.main{background:linear-gradient(115deg,var(--teal),var(--green));border:0;color:var(--crust)}
+.dz .tbtn:active{transform:scale(.96)}
+@media (max-width:519px){.dz .tpanel{margin:0;width:100%;padding:8px 16px 16px;min-width:0}}

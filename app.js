@@ -18,7 +18,7 @@ const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
 const CARD_IDS = ['hero', 'system', 'quick', 'entries', 'insights', 'stock'];
 const CARD_NAMES = { hero: 'Today total', system: 'In your system', quick: 'Quick add', entries: "Today's log", insights: 'Insights', stock: 'Pill bottle' };
 const DEFAULT_SETTINGS = { limit: 400, pillMg: 100, bottleSize: 100, bottlePrice: null, halfLife: 5, bedtime: '23:30', sleepMg: 50, dayStart: 4 };
-const BRAND_TINT = { 'Monster': 'green', 'Reign': 'yellow', 'Ghost': 'lavender', 'Alani Nu': 'pink', 'Celsius': 'sky', 'Bang': 'red', 'Rockstar': 'peach', 'C4': 'blue', 'Red Bull': 'sapphire', 'McDonald’s': 'maroon', 'Kirkland': 'peach' };
+const BRAND_TINT = { 'Monster': 'green', 'Reign': 'yellow', 'Ghost': 'lavender', 'Alani Nu': 'pink', 'Celsius': 'sky', 'Bang': 'red', 'Rockstar': 'peach', 'C4': 'blue', 'Red Bull': 'sapphire', 'McDonald’s': 'maroon', 'Kirkland': 'peach', 'Tea': 'teal' };
 const tintOf = brand => 'b-' + (BRAND_TINT[brand] || 'mauve');
 const SUGAR_LABEL = { full: 'Full sugar', zero: 'Zero sugar', low: 'Low sugar' };
 const SIZE_PRESETS = [250, 355, 444, 458, 473, 500, 710];
@@ -44,7 +44,17 @@ const isK = d => d && d.id && d.id.startsWith('c-kc-');
 const sizeHTML = ml => KICON[ml] ? `<span class="kic">${KICON[ml]}</span><span class="koz">${KOZ[ml]}</span>` : esc(fmtMl(ml));
 let kStrong = (() => { try { return localStorage.getItem('kairos.kstrong') === '1'; } catch (e) { return false; } })();
 const KNOTE = 'Kirkland doesn\u2019t publish a number. Keurig puts K-Cups at 75\u2013150 mg and dark roasts sit lower, so ~100 mg is an estimate. Brew size only changes how much water goes through the same pod: same caffeine, just weaker or stronger tasting.';
+/* loose-leaf jasmine (green) tea: caffeine follows the dry leaf, not the cup.
+   ~12.5 mg per gram on the first steep (2 g ≈ 25 mg, the usual jasmine cup), a refill on the same leaves ≈ 80%, then it drops off. Estimates. */
+const TEA_RATE = [12.5, 10, 6, 3];
+const teaMg = (g, steep) => Math.round(g * TEA_RATE[Math.min(steep, TEA_RATE.length) - 1]);
+let teaG = (() => { try { return Number(localStorage.getItem('kairos.teag')) || 3; } catch (e) { return 3; } })();
+function teaLast() { // the latest jasmine entry in the last 12 h (for "refill")
+  const es = liveEntries().filter(e => e.drinkId === 'c-tea-jasmine' && now() - e.ts < 12 * 3600e3 && e.g);
+  return es[es.length - 1] || null;
+}
 const CATALOG = [
+  ['c-tea-jasmine', 'Tea', 'Loose leaf', 'Jasmine', 'zero', [[null, 38]], 1, 'Logged by dry grams in Quick add: ~12.5 mg per gram first steep, refills on the same leaves less. Estimate.'],
   ['c-kc-pacific', 'Kirkland', 'K-Cup', 'Pacific Bold', 'zero', KSIZES(100), 1, KNOTE],
   ['c-kc-pacific-strong', 'Kirkland', 'K-Cup', 'Pacific Bold · Strong', 'zero', KSIZES(110), 1, 'Strong button: slower brew pulls a bit more out of the pod, about +10% (estimate). ' + KNOTE],
   ['c-m-og', 'Monster', '', 'Original', 'full', [[355, 125], [473, 160], [710, 160]], 1, 'Regular Monster (green can)'],
@@ -99,12 +109,12 @@ const CATALOG = [
   ['c-mcd-tropic', 'McDonald’s', 'Red Bull', 'Tropicberry Energizer', 'full', [[0, 80]], 0, 'One 250 mL can of Red Bull inside'],
 ];
 const CAT_FAVS = CATALOG.filter(r => r[6]).map(r => r[0]);
-const DEFAULT_QUICK = ['c-kc-pacific', 'c-m-og', 'c-m-white', 'c-mu-strawberry', 'c-mp-mango', 'c-reign-orange', 'c-ghost-warheads'];
+const DEFAULT_QUICK = ['c-kc-pacific', 'c-tea-jasmine', 'c-m-og', 'c-m-white', 'c-mu-strawberry', 'c-mp-mango', 'c-reign-orange', 'c-ghost-warheads'];
 const LEGACY_IDS = ['monster', 'monster-zero', 'monster-ultra', 'monster-white', 'monster-reserve', 'monster-juice', 'reign', 'ghost', 'mcd-energizer', 'redbull-250', 'redbull-473', 'celsius', 'alani'];
 const EXTRA_KW = {
   'c-mcd-dragon': ['energizer', 'mcdonalds', 'mcd', 'dragonberry', 'dragon berry'], 'c-mcd-tropic': ['tropicberry'],
   'c-m-og': ['regular', 'og', 'green', 'original'], 'c-reign-sherbet': ['sherbet', 'strawberry sherbet'], 'c-m-white': ['white'], 'c-mu-fiesta': ['feastia', 'fiesta', 'mango fiesta'],
-  'c-mj-mocha': ['mocha'], 'c-kc-pacific': ['coffee', 'keurig', 'kcup', 'k cup', 'pod', 'costco', 'kirkland'], 'c-kc-pacific-strong': ['coffee', 'keurig', 'strong', 'kcup', 'pod'], 'c-mj-vanilla': ['vanilla'], 'c-mu-guava': ['guava'], 'c-mu-ruby': ['ruby'],
+  'c-mj-mocha': ['mocha'], 'c-tea-jasmine': ['tea', 'jasmine', 'green tea', 'loose leaf'], 'c-kc-pacific': ['coffee', 'keurig', 'kcup', 'k cup', 'pod', 'costco', 'kirkland'], 'c-kc-pacific-strong': ['coffee', 'keurig', 'strong', 'kcup', 'pod'], 'c-mj-vanilla': ['vanilla'], 'c-mu-guava': ['guava'], 'c-mu-ruby': ['ruby'],
 };
 function catDef(row, i) {
   const [id, brand, line, flavor, sugar, sizes, , note] = row;
@@ -141,11 +151,12 @@ function normalize(s) {
   const L = { ...(s.layout || { u: 1 }) };
   if (L.qv !== 2) { L.quick = [...DEFAULT_QUICK]; L.fav = [...CAT_FAVS]; L.sz = {}; L.autoRank = false; L.qv = 2; L.u = (L.u || 1) + 1; }
   if (!L.kc) { L.quick = ['c-kc-pacific', ...(L.quick || []).filter(x => x !== 'c-kc-pacific')]; L.fav = [...new Set([...(L.fav || []), 'c-kc-pacific', 'c-kc-pacific-strong'])]; L.sz = { 'c-kc-pacific': 237, 'c-kc-pacific-strong': 237, ...(L.sz || {}) }; L.kc = 1; L.u = (L.u || 1) + 1; }
+  if (!L.tea) { L.quick = [...(L.quick || []).filter(x => x !== 'c-tea-jasmine')]; L.quick.splice(L.quick.indexOf('c-kc-pacific') + 1, 0, 'c-tea-jasmine'); L.fav = [...new Set([...(L.fav || []), 'c-tea-jasmine'])]; L.tea = 1; L.u = (L.u || 1) + 1; }
   let t = (L.today || []).filter(x => CARD_IDS.includes(x));
   CARD_IDS.forEach(x => { if (!t.includes(x)) t.push(x); });
   const live = id => s.drinks[id] && !s.drinks[id].del;
   s.layout = { today: [...new Set(t)], quick: [...new Set(L.quick || [])].filter(live), fav: [...new Set(L.fav || [])].filter(live),
-    sz: L.sz || {}, autoRank: !!L.autoRank, qv: 2, kc: 1, u: L.u || 1 };
+    sz: L.sz || {}, autoRank: !!L.autoRank, qv: 2, kc: 1, tea: 1, u: L.u || 1 };
   s.v = 2;
   return s;
 }
@@ -537,6 +548,17 @@ VIEWS.today = () => {
     },
     quick: () => {
       const tiles = quickList().map(id => S.drinks[id]).map(d => {
+        if (d.id === 'c-tea-jasmine') {
+          const last = teaLast(), nx = last ? (last.steep || 1) + 1 : 0;
+          return `<div class="tile ktile ttile ${tintOf(d.brand)}" data-id="${d.id}">
+            <div class="tile-main"><span class="t-brand">Tea · loose leaf</span><span class="t-name">Jasmine</span>
+              <span class="ksub">Log the dry leaf when you steep. Cups don't matter: the caffeine comes from the grams. Add a refill each time you top up the same leaves.</span></div>
+            <div class="tpanel">
+              <div class="tstep"><button data-act="tea-g" data-d="-0.5" aria-label="Less tea">−</button><span class="tg"><b>${teaG}</b> g dry</span><button data-act="tea-g" data-d="0.5" aria-label="More tea">+</button></div>
+              <button class="tbtn main" data-act="tea-log" data-k="new">New leaves · ~${teaMg(teaG, 1)} mg</button>
+              ${last ? `<button class="tbtn" data-act="tea-log" data-k="refill">Refill #${nx - 1} (${last.g} g) · ~${teaMg(last.g, nx)} mg</button>` : ''}
+            </div></div>`;
+        }
         if (d.id === 'c-kc-pacific') {
           const sd = kStrong ? (S.drinks['c-kc-pacific-strong'] || d) : d, last = defaultSize(d).ml;
           return `<div class="tile ktile ${tintOf(d.brand)}" data-id="${d.id}">
@@ -1277,6 +1299,12 @@ const ACT = {
   'new-bottle': () => { const n = S.settings.bottleSize; put('stock', { id: uid(), type: 'set', n, ts: now(), note: 'New bottle' }); bump(); commit(); toast(`New bottle · ${n} pills`); },
   'set-stock': () => stockSheet(),
   'del-stock': a => { const id = a.dataset.id; del('stock', id); bump(); commit(); toast('Removed', () => { put('stock', { ...S.stock[id], del: false }); bump(); commit(); }); },
+  'tea-g': a => { if (ui.arrange) return; teaG = Math.min(20, Math.max(0.5, Math.round((teaG + Number(a.dataset.d)) * 2) / 2)); try { localStorage.setItem('kairos.teag', teaG); } catch (e) { } render(); },
+  'tea-log': a => {
+    if (ui.arrange) return;
+    const last = teaLast(), refill = a.dataset.k === 'refill' && last, g = refill ? last.g : teaG, steep = refill ? (last.steep || 1) + 1 : 1, mg = teaMg(g, steep);
+    addEntry({ kind: 'drink', drinkId: 'c-tea-jasmine', ml: null, mgEach: mg, g, steep, label: 'Tea Jasmine', note: `${g} g · ${steep === 1 ? 'first steep' : 'refill ' + (steep - 1)}` }, `Logged jasmine tea · ${g} g · ${steep === 1 ? 'first steep' : 'refill ' + (steep - 1)} · ${mg} mg`);
+  },
   'k-strong': () => { if (ui.arrange) return; kStrong = !kStrong; try { localStorage.setItem('kairos.kstrong', kStrong ? '1' : '0'); } catch (e) { } render(); },
   'k-log': a => {
     if (ui.arrange) return;

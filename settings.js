@@ -1,8 +1,9 @@
 /* Kairos — main Settings: app version + what's new, update check, sync status, export / import everything. */
-const KAIROS_VERSION = '3.5.3'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
+const KAIROS_VERSION = '3.5.4'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
 const KAIROS_NEW = {
-  version: '3.5.3', date: 'Dec 2, 2026',
+  version: '3.5.4', date: 'Dec 2, 2026',
   items: [
+    'Jasmine tea, logged by dry grams: set the grams with \u2212/+ (remembered) and tap New leaves (~12.5 mg per gram). Each time you top up the same leaves with hot water, tap Refill (about 80% of the first steep, then less). Cups and cup size don\u2019t matter.',
     'K-Cup tile now copies your Keurig panel: STRONG on top, then 4 oz, 6 oz, Iced, 8 oz, 10 oz and 12 oz as the same cup icons. One tap logs the brew. Strong stays on until you turn it off, and the last size you used gets a ring.',
     'Caffeine: Kirkland Pacific Bold K-Cup added, first in Quick add. Tap its size chip to switch between 4, 6, 8, 10 and 12 oz. It\u2019s ~100 mg at any size, since a bigger brew just means more water through the same pod. A separate "Pacific Bold · Strong" option (~110 mg) is in your favourites for when you press Strong.',
     'Night routine: pick Whenever (no finish time) or Done by a bedtime like 11:30 PM or 12 AM. You get a start-by time, and the timer shows how much spare time you have. The morning Leave by / Get there by picker no longer shows on Night.',
