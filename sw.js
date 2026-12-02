@@ -1,5 +1,5 @@
 /* Kairos service worker — caches the app so it runs fully offline. Bump VERSION on every deploy. */
-const VERSION = 'kairos-v3.5.1';
+const VERSION = 'kairos-v3.5.2';
 const ASSETS = [
   './', 'index.html', 'dose.css', 'routine.css', 'theme.css',
   'app.js', 'life.js', 'brief.js', 'routine.js', 'settings.js', 'shell.js', 'manifest.webmanifest',

@@ -18,7 +18,7 @@ const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
 const CARD_IDS = ['hero', 'system', 'quick', 'entries', 'insights', 'stock'];
 const CARD_NAMES = { hero: 'Today total', system: 'In your system', quick: 'Quick add', entries: "Today's log", insights: 'Insights', stock: 'Pill bottle' };
 const DEFAULT_SETTINGS = { limit: 400, pillMg: 100, bottleSize: 100, bottlePrice: null, halfLife: 5, bedtime: '23:30', sleepMg: 50, dayStart: 4 };
-const BRAND_TINT = { 'Monster': 'green', 'Reign': 'yellow', 'Ghost': 'lavender', 'Alani Nu': 'pink', 'Celsius': 'sky', 'Bang': 'red', 'Rockstar': 'peach', 'C4': 'blue', 'Red Bull': 'sapphire', 'McDonald’s': 'maroon' };
+const BRAND_TINT = { 'Monster': 'green', 'Reign': 'yellow', 'Ghost': 'lavender', 'Alani Nu': 'pink', 'Celsius': 'sky', 'Bang': 'red', 'Rockstar': 'peach', 'C4': 'blue', 'Red Bull': 'sapphire', 'McDonald’s': 'maroon', 'Kirkland': 'peach' };
 const tintOf = brand => 'b-' + (BRAND_TINT[brand] || 'mauve');
 const SUGAR_LABEL = { full: 'Full sugar', zero: 'Zero sugar', low: 'Low sugar' };
 const SIZE_PRESETS = [250, 355, 444, 458, 473, 500, 710];
@@ -26,7 +26,13 @@ const SIZE_PRESETS = [250, 355, 444, 458, 473, 500, 710];
    [id, brand, line, flavour, sugar, [[mL, mg], ...], favourite, note] */
 const MINI = 'mini 355 mL value scaled from the 473 mL label';
 const BIG = '710 mL resealable can — same caffeine as the 473 (Canadian cap)';
+/* Keurig brew sizes 4/6/8/10/12 oz, stored as mL (12 oz = 354 so it never collides with a 355 mL can) */
+const KOZ = { 118: '4 oz', 177: '6 oz', 237: '8 oz', 296: '10 oz', 354: '12 oz' };
+const KSIZES = mg => [[118, mg], [177, mg], [237, mg], [296, mg], [354, mg]];
+const KNOTE = 'Kirkland doesn\u2019t publish a number. Keurig puts K-Cups at 75\u2013150 mg and dark roasts sit lower, so ~100 mg is an estimate. Brew size only changes how much water goes through the same pod: same caffeine, just weaker or stronger tasting.';
 const CATALOG = [
+  ['c-kc-pacific', 'Kirkland', 'K-Cup', 'Pacific Bold', 'zero', KSIZES(100), 1, KNOTE],
+  ['c-kc-pacific-strong', 'Kirkland', 'K-Cup', 'Pacific Bold · Strong', 'zero', KSIZES(110), 1, 'Strong button: slower brew pulls a bit more out of the pod, about +10% (estimate). ' + KNOTE],
   ['c-m-og', 'Monster', '', 'Original', 'full', [[355, 125], [473, 160], [710, 160]], 1, 'Regular Monster (green can)'],
   ['c-m-zero', 'Monster', '', 'Zero Sugar', 'zero', [[473, 158], [710, 160]], 0, ''],
   ['c-m-white', 'Monster', 'Ultra', 'White', 'zero', [[355, 105], [473, 140], [710, 140]], 1, 'Zero Ultra a.k.a. the White Monster. ' + MINI + '. ' + BIG],
@@ -79,12 +85,12 @@ const CATALOG = [
   ['c-mcd-tropic', 'McDonald’s', 'Red Bull', 'Tropicberry Energizer', 'full', [[0, 80]], 0, 'One 250 mL can of Red Bull inside'],
 ];
 const CAT_FAVS = CATALOG.filter(r => r[6]).map(r => r[0]);
-const DEFAULT_QUICK = ['c-m-og', 'c-m-white', 'c-mu-strawberry', 'c-mp-mango', 'c-reign-orange', 'c-ghost-warheads'];
+const DEFAULT_QUICK = ['c-kc-pacific', 'c-m-og', 'c-m-white', 'c-mu-strawberry', 'c-mp-mango', 'c-reign-orange', 'c-ghost-warheads'];
 const LEGACY_IDS = ['monster', 'monster-zero', 'monster-ultra', 'monster-white', 'monster-reserve', 'monster-juice', 'reign', 'ghost', 'mcd-energizer', 'redbull-250', 'redbull-473', 'celsius', 'alani'];
 const EXTRA_KW = {
   'c-mcd-dragon': ['energizer', 'mcdonalds', 'mcd', 'dragonberry', 'dragon berry'], 'c-mcd-tropic': ['tropicberry'],
   'c-m-og': ['regular', 'og', 'green', 'original'], 'c-reign-sherbet': ['sherbet', 'strawberry sherbet'], 'c-m-white': ['white'], 'c-mu-fiesta': ['feastia', 'fiesta', 'mango fiesta'],
-  'c-mj-mocha': ['mocha'], 'c-mj-vanilla': ['vanilla'], 'c-mu-guava': ['guava'], 'c-mu-ruby': ['ruby'],
+  'c-mj-mocha': ['mocha'], 'c-kc-pacific': ['coffee', 'keurig', 'kcup', 'k cup', 'pod', 'costco', 'kirkland'], 'c-kc-pacific-strong': ['coffee', 'keurig', 'strong', 'kcup', 'pod'], 'c-mj-vanilla': ['vanilla'], 'c-mu-guava': ['guava'], 'c-mu-ruby': ['ruby'],
 };
 function catDef(row, i) {
   const [id, brand, line, flavor, sugar, sizes, , note] = row;
@@ -120,11 +126,12 @@ function normalize(s) {
   });
   const L = { ...(s.layout || { u: 1 }) };
   if (L.qv !== 2) { L.quick = [...DEFAULT_QUICK]; L.fav = [...CAT_FAVS]; L.sz = {}; L.autoRank = false; L.qv = 2; L.u = (L.u || 1) + 1; }
+  if (!L.kc) { L.quick = ['c-kc-pacific', ...(L.quick || []).filter(x => x !== 'c-kc-pacific')]; L.fav = [...new Set([...(L.fav || []), 'c-kc-pacific', 'c-kc-pacific-strong'])]; L.sz = { 'c-kc-pacific': 237, 'c-kc-pacific-strong': 237, ...(L.sz || {}) }; L.kc = 1; L.u = (L.u || 1) + 1; }
   let t = (L.today || []).filter(x => CARD_IDS.includes(x));
   CARD_IDS.forEach(x => { if (!t.includes(x)) t.push(x); });
   const live = id => s.drinks[id] && !s.drinks[id].del;
   s.layout = { today: [...new Set(t)], quick: [...new Set(L.quick || [])].filter(live), fav: [...new Set(L.fav || [])].filter(live),
-    sz: L.sz || {}, autoRank: !!L.autoRank, qv: 2, u: L.u || 1 };
+    sz: L.sz || {}, autoRank: !!L.autoRank, qv: 2, kc: 1, u: L.u || 1 };
   s.v = 2;
   return s;
 }
@@ -162,7 +169,7 @@ const liveEntries = () => Object.values(S.entries).filter(e => !e.del).sort((a, 
 const liveDrinks = () => Object.values(S.drinks).filter(d => !d.del).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.brand.localeCompare(b.brand) || a.flavor.localeCompare(b.flavor));
 const drinkLabel = d => [d.brand, d.line, d.flavor].filter(Boolean).join(' ');
 const drinkName = d => [d.line, d.flavor].filter(Boolean).join(' ') || d.brand;
-const fmtMl = ml => ml ? `${ml} mL` : 'one size';
+const fmtMl = ml => ml ? (KOZ[ml] || `${ml} mL`) : 'one size';
 function sizeOf(d, ml) {
   const sz = d.sizes || [];
   return sz.find(x => (x.ml || null) === (ml || null)) || sz.find(x => x.ml === 473) || sz[0] || { ml: null, mg: 0 };
@@ -390,7 +397,7 @@ function addPills(n) { addEntry({ kind: 'pill', count: n, mgEach: S.settings.pil
 function addDrink(id, ml) {
   const d = S.drinks[id]; if (!d) return;
   const z = ml !== undefined ? sizeOf(d, ml) : defaultSize(d);
-  addEntry({ kind: 'drink', drinkId: id, ml: z.ml, mgEach: z.mg, price: d.price || null, label: drinkLabel(d) }, `Logged ${drinkName(d)}${z.ml ? ' · ' + z.ml + ' mL' : ''} · ${z.mg} mg`);
+  addEntry({ kind: 'drink', drinkId: id, ml: z.ml, mgEach: z.mg, price: d.price || null, label: drinkLabel(d) }, `Logged ${drinkName(d)}${z.ml ? ' · ' + fmtMl(z.ml) : ''} · ${z.mg} mg`);
 }
 
 /* ---------------- charts (hand-rolled SVG) ---------------- */
@@ -561,7 +568,7 @@ VIEWS.today = () => {
 
 function rowHTML(e) {
   const m = mgOf(e);
-  const sub = [e.kind === 'drink' && e.ml ? e.ml + ' mL' : '', e.note].filter(Boolean).join(' · ');
+  const sub = [e.kind === 'drink' && e.ml ? fmtMl(e.ml) : '', e.note].filter(Boolean).join(' · ');
   const lbl = e.kind === 'pill' ? `<span class="tag">−${e.count}</span>${e.count === 1 ? 'Pill' : 'Pills'}` : `${e.count > 1 ? `<span class="tag d">×${e.count}</span>` : ''}${esc(e.label)}`;
   return `<button class="row" data-act="edit" data-id="${e.id}"><span class="t">${fmtTime(e.ts)}</span>
     <span class="l">${lbl}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="mg">${fmt(m)}<small>mg</small></span></button>`;
@@ -877,7 +884,7 @@ function entrySheet(e, kind) {
   const listHTML = () => groupedHTML(filteredDrinks(ps), d => `<div class="drow ${f.drinkId === d.id ? 'sel' : ''}">
       <div class="drow-top"><div class="drow-name">${esc(drinkName(d))}</div>${sugarBadge(d)}</div>
       <div class="dsizes">${sizeBtns(d, f.drinkId === d.id ? f.ml : undefined, 'data-pick')}</div></div>`);
-  const totalTxt = () => `= <b>${fmt((Number(f.count) || 0) * (Number(f.mgEach) || 0))} mg</b>${f.kind === 'pill' ? ` · logged as −${f.count}` : f.kind === 'drink' && sel() ? ` · ${esc(drinkName(sel()))}${f.ml ? ' · ' + f.ml + ' mL' : ''}` : ''}`;
+  const totalTxt = () => `= <b>${fmt((Number(f.count) || 0) * (Number(f.mgEach) || 0))} mg</b>${f.kind === 'pill' ? ` · logged as −${f.count}` : f.kind === 'drink' && sel() ? ` · ${esc(drinkName(sel()))}${f.ml ? ' · ' + fmtMl(f.ml) : ''}` : ''}`;
   const draw = () => `<h2>${isNew ? 'Add entry' : 'Edit entry'}</h2>
     <div class="seg" style="margin-bottom:14px">${['pill', 'drink', 'custom'].map(k => `<button class="${f.kind === k ? 'on' : ''}" data-k="${k}">${k === 'pill' ? 'Pills' : k === 'drink' ? 'Drink' : 'Custom'}</button>`).join('')}</div>
     ${f.kind === 'drink' ? `<div class="field"><span>Pick a drink & size</span>${pickerTop(ps)}
