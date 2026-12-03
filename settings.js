@@ -1,15 +1,13 @@
 /* Kairos — main Settings: app version + what's new, update check, sync status, export / import everything. */
-const KAIROS_VERSION = '3.5.4'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
+const KAIROS_VERSION = '3.6.0'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
 const KAIROS_NEW = {
-  version: '3.5.4', date: 'Dec 2, 2026',
+  version: '3.6.0', date: 'Dec 3, 2026',
   items: [
-    'Jasmine tea, logged by dry grams: set the grams with \u2212/+ (remembered) and tap New leaves (~12.5 mg per gram). Each time you top up the same leaves with hot water, tap Refill (about 80% of the first steep, then less). Cups and cup size don\u2019t matter.',
-    'K-Cup tile now copies your Keurig panel: STRONG on top, then 4 oz, 6 oz, Iced, 8 oz, 10 oz and 12 oz as the same cup icons. One tap logs the brew. Strong stays on until you turn it off, and the last size you used gets a ring.',
-    'Caffeine: Kirkland Pacific Bold K-Cup added, first in Quick add. Tap its size chip to switch between 4, 6, 8, 10 and 12 oz. It\u2019s ~100 mg at any size, since a bigger brew just means more water through the same pod. A separate "Pacific Bold · Strong" option (~110 mg) is in your favourites for when you press Strong.',
-    'Night routine: pick Whenever (no finish time) or Done by a bedtime like 11:30 PM or 12 AM. You get a start-by time, and the timer shows how much spare time you have. The morning Leave by / Get there by picker no longer shows on Night.',
-    'Minimize a running routine: tap the ⌄ at the top of the timer. A bar with the step and its timer sits above the bottom nav while you read the Brief. Tap Done or Start right from the bar, or tap the bar to open the full timer again.',
-    'This Settings page (gear, top right): app version, update check, sync status, and one backup file with all your data.',
-    'Briefs now ask "Did you finish …?" for your DO: blocks. Tapping Yes ticks off the DO and its DUE in your calendar.',
+    'Plan tomorrow the night before: the Night screen now has "Plan <day> morning" with Leave by, Get there by or Start at. It only changes that one morning (tap Reset to undo), and tomorrow\u2019s alarm time updates with it.',
+    'Start at: pick when you\u2019ll start your morning routine instead of when you leave. Kairos works out your leave time from how long your mornings usually take. Works on the morning screen too.',
+    'Hair-wash nights: the shower gets its own longer par that learns from your hair-wash nights, any step can have separate hair-wash start and done cues, and a step can be set to run on hair-wash nights only (Edit steps).',
+    'Ask for a change (here in Settings): type what you want changed. Every night around 4:37 AM Claude builds what\u2019s queued, tests it and pushes the update. If anything\u2019s unclear it asks you here instead.',
+    'Desktop and web: Kairos now fills the window and re-arranges as you resize it. Two columns on a laptop, three for the Brief on a big screen, and the Routine tab splits into plan on the left and stats on the right.',
   ],
 };
 
@@ -27,6 +25,8 @@ const KAIROS_NEW = {
 
   function render() {
     if (!root) return;
+    const ae = document.activeElement;
+    if (ae && ae.tagName === 'TEXTAREA' && root.contains(ae)) { deferred = true; return; }
     const dose = typeof SYNC !== 'undefined' && SYNC ? SYNC : { status: 'off' };
     const life = window.LIFE ? LIFE.status : { status: 'off' };
     const match = cacheName && cacheName === 'kairos-v' + KAIROS_VERSION;
@@ -43,6 +43,8 @@ const KAIROS_NEW = {
 
     <h2 class="set-h">What's new in v${e(KAIROS_NEW.version)}</h2>
     <ul class="set-new">${KAIROS_NEW.items.map(i => `<li>${e(i)}</li>`).join('')}</ul>
+
+    ${reqHTML()}
 
     <h2 class="set-h">Sync</h2>
     <div class="set-rows">
@@ -64,6 +66,51 @@ const KAIROS_NEW = {
       <button class="set-row link" data-sact="go-caffeine"><span>Caffeine limits, drinks, CSV, Keep import</span><b>Caffeine ›</b></button>
     </div>
     <p class="set-foot">Kairos v${e(KAIROS_VERSION)} · καιρός · the right moment</p>`;
+  }
+
+  /* ---------- Ask for a change: a nightly run (~4:37 AM) builds these and pushes the update ---------- */
+  const BUILD_AT = '4:37 AM';
+  let draft = '', answer = {}, deferred = false;
+  const reqs = () => {
+    if (!window.LIFE) return [];
+    const p = LIFE.data.prefs || {};
+    return Object.keys(p).filter(k => k.startsWith('req:') && p[k] && p[k].v && typeof p[k].v === 'object')
+      .map(k => Object.assign({ key: k, u: p[k].u }, p[k].v)).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  };
+  const REQ_LBL = { new: 'Queued', working: 'Building', done: 'Done', question: 'Needs your answer', declined: "Can't do this one", cancelled: 'Cancelled' };
+  function reqHTML() {
+    const all = reqs().filter(r => r.status !== 'cancelled'), open = all.filter(r => r.status === 'new' || r.status === 'question' || r.status === 'working');
+    const old = all.filter(r => !open.includes(r)).slice(0, 6);
+    const up = r => !window.LIFE || LIFE.uploaded({ status: 'new', u: r.u });
+    const when = d => { try { return new Date(d).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch (x) { return ''; } };
+    const row = r => `<li class="req st-${e(r.status)}">
+        <div class="req-top"><span class="req-chip">${e(REQ_LBL[r.status] || r.status)}</span><small>${e(when(r.at))}${r.version ? ' · v' + e(r.version) : ''}</small></div>
+        <p class="req-text">${e(r.text)}</p>
+        ${r.result ? `<p class="req-res">${e(r.result)}</p>` : ''}
+        ${r.status === 'question' && r.question ? `<p class="req-q">${e(r.question)}</p>
+          <div class="req-ans"><textarea rows="2" data-req-ans="${e(r.key)}" placeholder="Your answer">${e(answer[r.key] || '')}</textarea><button class="btn solid" data-sact="req-answer" data-k="${e(r.key)}">Send answer</button></div>` : ''}
+        ${r.status === 'new' ? `<div class="req-foot"><small class="${up(r) ? '' : 'wait'}">${up(r) ? 'Uploaded · builds ~' + BUILD_AT : 'On your phone · uploads when synced'}</small><button class="linkbtn" data-sact="req-cancel" data-k="${e(r.key)}">Cancel</button></div>` : ''}
+      </li>`;
+    return `<h2 class="set-h">Ask for a change</h2>
+    <div class="req-box card-ish">
+      <p class="set-p">Type anything you want changed or added to Kairos. Every night around <b>${BUILD_AT}</b> Claude reads this list, builds what's queued, tests it and pushes the update, so it's ready when you wake up. If something's unclear it asks here instead of guessing.</p>
+      <textarea id="req-new" rows="3" placeholder="e.g. make the bring list remember umbrella on rainy days">${e(draft)}</textarea>
+      <div class="set-btns"><button class="btn solid" data-sact="req-send">Queue for tonight</button></div>
+      ${open.length ? `<ul class="reqs">${open.map(row).join('')}</ul>` : ''}
+      ${old.length ? `<details class="req-old"><summary>Past requests (${old.length})</summary><ul class="reqs">${old.map(row).join('')}</ul></details>` : ''}
+    </div>`;
+  }
+  function reqSend() {
+    const t = draft.trim(); if (!t || !window.LIFE) return;
+    const now = new Date();
+    LIFE.setPref('req:' + now.getTime(), { text: t.slice(0, 4000), at: now.toISOString(), status: 'new' });
+    draft = ''; msg = null; render();
+  }
+  function reqCancel(k) { const v = window.LIFE && LIFE.pref(k); if (v) { LIFE.setPref(k, Object.assign({}, v, { status: 'cancelled' })); render(); } }
+  function reqAnswer(k) {
+    const v = window.LIFE && LIFE.pref(k), a = (answer[k] || '').trim(); if (!v || !a) return;
+    LIFE.setPref(k, Object.assign({}, v, { status: 'new', text: v.text + '\n\nQ: ' + (v.question || '') + '\nA: ' + a, question: null }));
+    delete answer[k]; render();
   }
 
   function exportAll() {
@@ -123,11 +170,20 @@ const KAIROS_NEW = {
     if (a === 'export') exportAll();
     else if (a === 'import') importAll();
     else if (a === 'update') checkUpdate();
+    else if (a === 'req-send') reqSend();
+    else if (a === 'req-cancel') reqCancel(b.dataset.k);
+    else if (a === 'req-answer') reqAnswer(b.dataset.k);
     else if (a === 'go-routine') SHELL.go('routine');
     else if (a === 'go-caffeine') { SHELL.go('caffeine'); if (typeof ui !== 'undefined') { ui.view = 'more'; ui.arrange = false; render_(); window.scrollTo(0, 0); } }
   });
+  root && root.addEventListener('input', ev => {
+    const t = ev.target;
+    if (t.id === 'req-new') draft = t.value;
+    else if (t.dataset && t.dataset.reqAns) answer[t.dataset.reqAns] = t.value;
+  });
+  root && root.addEventListener('focusout', () => { if (deferred) setTimeout(() => { const ae = document.activeElement; if (!(ae && ae.tagName === 'TEXTAREA' && root.contains(ae))) { deferred = false; render(); } }, 0); });
   function render_() { try { window.render && window.render(); } catch (x) { } }
 
-  if (window.LIFE) LIFE.on(w => { if (w === 'status' && window.SHELL && SHELL.section === 'settings') render(); });
+  if (window.LIFE) LIFE.on(w => { if ((w === 'status' || w === 'prefs' || w === 'data') && window.SHELL && SHELL.section === 'settings') render(); });
   window.SETTINGS = { render() { render(); readCache(); } };
 })();

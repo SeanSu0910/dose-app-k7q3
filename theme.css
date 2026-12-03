@@ -337,3 +337,64 @@ body.mini-on .toast{bottom:calc(max(8px,calc(var(--sab) - 20px)) + 150px)}
 .mini[data-r="late"]{--acc:var(--sapphire);--acc2:var(--teal)}
 .mini[data-r="free"]{--acc:var(--green);--acc2:var(--sky)}
 .mini[data-r="night"]{--acc:var(--mauve);--acc2:var(--pink)}
+
+/* ---------- v3.6: plan tomorrow the night before, hair-wash steps ---------- */
+#rv .tmode.three{display:grid;grid-template-columns:repeat(3,1fr);align-self:stretch}
+#rv .tmode.three button{padding:9px 4px;letter-spacing:.04em;font-size:11px;white-space:nowrap}
+#rv .plan-tmrw{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;background:var(--crust);border:1px solid var(--s0)}
+#rv .plan-tmrw > .hk{color:var(--mauve)}
+#rv .plan-tmrw .lpick{gap:10px}
+#rv .editrow.wash .unit{color:var(--sapphire,#8fb6e8)}
+#rv .howbody .washcue{color:var(--sub0)}
+#rv .howbody .washcue i{color:var(--sapphire,#8fb6e8)}
+#rv .howbody .tag{font-size:11px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:rgba(143,182,232,.14);color:var(--sapphire,#8fb6e8);margin-left:6px;vertical-align:2px}
+
+/* ---------- v3.6: desktop / web fills the window and adapts as it resizes ----------
+   phone (<980): one column · 980–1399: two columns · 1400+: three columns (Brief) / wider grids.
+   Every tab shares the same side margins, so switching tabs doesn't jump. */
+@media (min-width:980px){
+  :root{--dpad:clamp(24px,3.2vw,64px);--dmax:1760px}
+  .shell-top{padding-left:var(--dpad);padding-right:var(--dpad)}
+  #brief{max-width:var(--dmax);padding-left:var(--dpad);padding-right:var(--dpad);gap:20px}
+  #brief .b-col{gap:20px}
+  #sec-routine{padding-left:var(--dpad);padding-right:var(--dpad)}
+  #rv .wrap.home{max-width:calc(var(--dmax) - 2 * var(--dpad));display:grid;grid-template-columns:minmax(400px,5fr) minmax(0,7fr);gap:24px;align-items:start}
+  #rv .rcol{display:flex;flex-direction:column;gap:20px;min-width:0}
+  #rv .rcol .chart{max-width:600px;margin:0 auto}
+  .dz .view,.dz .topbar{max-width:var(--dmax);margin-left:auto;margin-right:auto;padding-left:var(--dpad);padding-right:var(--dpad)}
+  #kset{max-width:880px}
+}
+@media (max-width:979px){#rv .rcol{display:contents}}
+@media (min-width:1400px){
+  #brief{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #rv .wrap.home{grid-template-columns:minmax(440px,4fr) minmax(0,7fr)}
+}
+@media (min-width:1900px){#rv .wrap.home{grid-template-columns:minmax(480px,1fr) minmax(0,2fr)}}
+
+/* ---------- v3.6: Ask for a change (Settings) ---------- */
+#kset .req-box{text-align:left;display:flex;flex-direction:column;gap:12px}
+#kset .req-box .set-p{margin:0}
+#kset .req-box .set-btns{margin-top:0;justify-content:flex-end}
+#kset .req-box textarea{width:100%;box-sizing:border-box;min-height:84px;resize:vertical;padding:12px 14px;border-radius:12px;background:var(--crust);border:1px solid var(--s1);color:var(--text);font:600 15px/1.4 var(--font)}
+#kset .req-box textarea:focus{outline:none;border-color:var(--mauve)}
+#kset .reqs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#kset .req{padding:12px 14px;border-radius:12px;background:var(--crust);border:1px solid var(--s1);display:flex;flex-direction:column;gap:6px}
+#kset .req-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#kset .req-top small,#kset .req-foot small{font:700 12px/1.3 var(--font);color:var(--ov1)}
+#kset .req-foot small.wait{color:var(--yellow)}
+#kset .req-chip{font:800 11px/1 var(--font);letter-spacing:.08em;text-transform:uppercase;padding:5px 9px;border-radius:99px;background:rgba(183,162,201,.14);color:var(--mauve)}
+#kset .req.st-done .req-chip{background:rgba(159,210,168,.16);color:var(--green)}
+#kset .req.st-question .req-chip{background:rgba(232,207,143,.16);color:var(--yellow)}
+#kset .req.st-declined .req-chip{background:rgba(232,141,156,.14);color:var(--red)}
+#kset .req.st-working .req-chip{background:rgba(127,182,220,.16);color:var(--sapphire)}
+#kset .req-text{margin:0;font:600 14.5px/1.45 var(--font);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+#kset .req-res{margin:0;font:600 13.5px/1.45 var(--font);color:var(--sub1)}
+#kset .req-q{margin:0;font:700 14px/1.45 var(--font);color:var(--yellow)}
+#kset .req-ans{display:flex;flex-direction:column;gap:8px}
+#kset .req-ans textarea{min-height:60px}
+#kset .req-ans .btn{align-self:flex-end}
+#kset .req-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#kset .req-old summary{cursor:pointer;font:800 13px/1 var(--font);color:var(--sub0);padding:6px 2px}
+#kset .req-old .reqs{margin-top:8px}
+#kset .linkbtn{background:none;border:0;padding:6px 2px;color:var(--mauve);font:800 13px/1 var(--font);cursor:pointer}
+#rv .plan-tmrw .lpick > .hk{display:none}

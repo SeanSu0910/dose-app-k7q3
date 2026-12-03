@@ -168,6 +168,10 @@
   }
 
 
+  // wide windows get three columns; resizing the window re-lays the brief out live
+  const WIDE = matchMedia('(min-width:1400px)');
+  WIDE.addEventListener('change', () => render());
+
   /* ---------- landing title + daily quote ---------- */
   // Short lines from writers who've been dead a long time. One per day, same all day, rotates by date.
   const QUOTES = [
@@ -442,8 +446,12 @@
       return;
     }
     root.innerHTML = `${landHTML(b)}${statusHTML(b)}${histHTML()}${headHTML(b)}
-      <div class="b-col">${heroHTML(b)}${headsHTML(b)}${checkinsHTML(b)}${tonightHTML(b)}${weatherHTML(b)}${outfitHTML(b)}${bringHTML(b)}</div>
-      <div class="b-col">${todayHTML(b)}${testPrepHTML(b)}${inboxHTML(b)}${changesHTML(b)}${next14HTML(b)}${uniHTML(b)}${aheadHTML(b)}${caffeineCard()}</div>
+      ${WIDE.matches
+        ? `<div class="b-col">${heroHTML(b)}${headsHTML(b)}${checkinsHTML(b)}${tonightHTML(b)}</div>
+           <div class="b-col">${todayHTML(b)}${weatherHTML(b)}${outfitHTML(b)}${bringHTML(b)}</div>
+           <div class="b-col">${testPrepHTML(b)}${inboxHTML(b)}${changesHTML(b)}${next14HTML(b)}${uniHTML(b)}${aheadHTML(b)}${caffeineCard()}</div>`
+        : `<div class="b-col">${heroHTML(b)}${headsHTML(b)}${checkinsHTML(b)}${tonightHTML(b)}${weatherHTML(b)}${outfitHTML(b)}${bringHTML(b)}</div>
+           <div class="b-col">${todayHTML(b)}${testPrepHTML(b)}${inboxHTML(b)}${changesHTML(b)}${next14HTML(b)}${uniHTML(b)}${aheadHTML(b)}${caffeineCard()}</div>`}
       <div class="b-foot b-full">${b.generatedAt ? 'Updated ' + E(new Date(b.generatedAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })) + ' · ' : ''}Saved on this phone, works offline</div>`;
   }
 

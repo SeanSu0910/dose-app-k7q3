@@ -67,8 +67,9 @@ function normalize(raw){
     walk:typeof s.walk==='number'?s.walk:20,
     freeWeekends:s.freeWeekends!==false,
     overrides:pruneOv(s.overrides),
+    starts:pruneOv(s.starts),
     hairWashShower:typeof s.hairWashShower==='number'?s.hairWashShower:null,
-    timeMode:s.timeMode==='arrive'?'arrive':'leave',
+    timeMode:['arrive','start'].includes(s.timeMode)?s.timeMode:'leave',
     nightMode:s.nightMode==='by'?'by':'any',
     nightBy:/^\d\d:\d\d$/.test(s.nightBy||'')?s.nightBy:'23:30'
   };
@@ -118,6 +119,8 @@ const median=a=>pct(a,.5);
 function atTime(base,v){const [h,m]=String(v||'08:40').split(':').map(Number);const d=new Date(base);d.setHours(h||0,m||0,0,0);return d.getTime()}
 const fam=r=>R[r]?R[r].fam:'morning';
 const stepsFor=r=>settings.steps[fam(r)];
+/* the steps a run will actually have: hair-wash-only steps (e.g. Dry hair) appear on hair-wash nights only */
+const runSteps=(r,t)=>{const w=fam(r)==='night'&&isHairWash(t||now());return stepsFor(r).filter(s=>!s.washOnly||w)};
 const timed=r=>!!r&&!r.skipped&&r.dur>=5000;
 const namesOf=s=>[s.name].concat(s.merged||[]);
 function valOf(run,s){const n=namesOf(s);let v=0,any=false;for(const r of run.records)if(n.includes(r.name)&&timed(r)){v+=r.dur;any=true}return any?v:null}
@@ -127,8 +130,9 @@ const parOf=run=>run.records.filter(timed).reduce((a,r)=>a+r.target*1000,0);
 const isDl=run=>!!(R[run.routine]&&R[run.routine].dl&&run.leaveBy);
 const outOf=run=>run.date+run.total;
 const lateOf=run=>outOf(run)-atTime(run.date,run.leaveBy);
-const reqMs=r=>stepsFor(r).filter(s=>!s.optional).reduce((a,s)=>a+s.target,0)*1000;
-const allMs=r=>stepsFor(r).reduce((a,s)=>a+s.target,0)*1000;
+const washT=(r,s,t)=>fam(r)==='night'&&/shower/i.test(s.name)&&isHairWash(t||now())?hairShowerPar():s.target;
+const reqMs=(r,t)=>runSteps(r,t).filter(s=>!s.optional).reduce((a,s)=>a+washT(r,s,t),0)*1000;
+const allMs=(r,t)=>runSteps(r,t).reduce((a,s)=>a+washT(r,s,t),0)*1000;
 function isClean(run){if(!run.trackGaps)return false;if(run.records.filter(timed).length<3)return false;return run.records.every((r,i)=>i===0||!timed(r)||(r.gapBefore||0)<45000)}
 
 function briefDay(date){try{return window.BRIEF_DAY?window.BRIEF_DAY(dkey(date)):null}catch(e){return null}}
@@ -141,8 +145,10 @@ function needFor(r){
   if(famL.length>=3)return {need:pct(famL,.75),basis:`From your ${famL.length} timed school mornings, planning for a slower-than-usual one.`};
   return {need:reqMs(r)+180000,basis:'Step pars plus 3 min of buffer. Gets smarter after 3 runs.'};
 }
-function leaveFor(r,base){const o=settings.overrides[dkey(base)+'|'+r];if(o)return o;const b=briefDay(base);if(b&&b.leaveBy&&b.routine===r)return b.leaveBy;return settings.leave[r]}
-function setLeave(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;if(v===settings.leave[r])delete settings.overrides[k];else settings.overrides[k]=v;persistSettings(true);refresh()}
+function leaveFor(r,base){const k=dkey(base)+'|'+r,o=settings.overrides[k];if(o)return o;const st=settings.starts[k];if(st&&R[r].dl)return hhmm(Math.ceil((atTime(base,st)+needFor(r).need)/60000)*60000);const b=briefDay(base);if(b&&b.leaveBy&&b.routine===r)return b.leaveBy;return settings.leave[r]}
+function setLeave(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;delete settings.starts[k];if(v===settings.leave[r])delete settings.overrides[k];else settings.overrides[k]=v;persistSettings(true);refresh()}
+function setStart(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;delete settings.overrides[k];const usual=Math.floor((atTime(base,settings.leave[r])-needFor(r).need)/60000)*60000;if(v===hhmm(usual))delete settings.starts[k];else settings.starts[k]=v;persistSettings(true);refresh()}
+function resetDay(r,base){const k=dkey(base)+'|'+r;delete settings.overrides[k];delete settings.starts[k];persistSettings(true);refresh()}
 function startByFor(r,base,lv){const L=atTime(base,lv||leaveFor(r,base));const n=needFor(r);return {L,need:n.need,basis:n.basis,at:Math.floor((L-n.need)/60000)*60000}}
 /* night "done by": the time belongs to tonight (an after-midnight time means tomorrow's early hours) */
 function nightTarget(t){
@@ -162,7 +168,9 @@ function nightPick(){
     <span class="note">Done by <b class="mono">${clock(T)}</b> · start by <b class="mono">${clock(Math.floor((T-ty.ms)/60000)*60000)}</b></span>`
     :`<span class="note">No finish time. Start whenever you're ready.</span>`}</div>`;
 }
+function washExtraMs(t){const sh=showerStep();return ((sh?hairShowerPar()-sh.target:0)+settings.steps.night.filter(s=>s.washOnly).reduce((a,s)=>a+s.target,0))*1000}
 function typicalFor(r){
+  if(r==='night'&&isHairWash(now())){const n=runs.filter(x=>x.routine==='night'&&!x.endedEarly&&!x.hairWash).map(x=>x.total);if(n.length)return {ms:median(n)+washExtraMs(),from:`your ${n.length} usual night${n.length>1?'s':''} plus hair wash`}}
   const own=runs.filter(x=>x.routine===r&&!x.endedEarly).map(x=>x.total);
   if(own.length)return {ms:median(own),from:`your ${own.length} ${R[r].label.toLowerCase()} run${own.length>1?'s':''}`};
   const fm=runs.filter(x=>fam(x.routine)===fam(r)&&!x.endedEarly).map(x=>x.total);
@@ -189,8 +197,8 @@ function autoPars(){
   }
   const sh=showerStep();
   if(sh){
-    const hw=runs.filter(x=>fam(x.routine)==='night'&&x.hairWash&&!x.endedEarly).map(x=>valOf(x,sh)).filter(v=>v!=null);
-    const t=hw.length>=2?Math.max(sh.target,Math.round(median(hw)/5000)*5):sh.target+300;
+    const hw=runs.filter(x=>fam(x.routine)==='night'&&x.hairWash&&!x.endedEarly).map(x=>{const v=valOf(x,sh);return v==null?null:v+(x.dryCue?0:90000)}).filter(v=>v!=null);
+    const t=hw.length?Math.max(sh.target+300,Math.round(median(hw)/5000)*5):sh.target+480;
     if(settings.hairWashShower!==t){settings.hairWashShower=t;changed=true}
   }
   if(changed)persistSettings();
@@ -357,16 +365,31 @@ function weekHTML(){
   return `<div class="card"><div class="ch"><b>This week</b><span>${done?`${ok} of ${done} on time`:'Fresh week, nothing logged yet'}${G.streak?` · ${G.streak} in a row`:''}</span></div><div class="week">${cells}</div></div>`;
 }
 function leavePick(r,base){
-  const usual=settings.leave[r], cur=leaveFor(r,base), ub=atTime(base,usual), W=settings.walk*60000, arr=settings.timeMode==='arrive';
+  const usual=settings.leave[r], cur=leaveFor(r,base), ub=atTime(base,usual), W=settings.walk*60000, mode=settings.timeMode, arr=mode==='arrive', stm=mode==='start';
+  const k=dkey(base)+'|'+r, planned=!!(settings.overrides[k]||settings.starts[k]);
   const short=t=>clock(t).replace(/\s?[AP]M/i,'');
-  const opts=[0,5,10,15,20].map(m=>hhmm(ub-m*60000)), custom=!opts.includes(cur);
   const today=sameDay(base,now()), when=today?'today':new Date(base).toLocaleDateString([], {weekday:'long'});
-  const L=atTime(base,cur), id='lv-'+r+'-'+dkey(base), shown=t=>arr?t+W:t;
-  return `<div class="lpick"><div class="tmode" role="group" aria-label="Plan by"><button data-ract="tmode" data-v="leave" aria-pressed="${!arr}">Leave by</button><button data-ract="tmode" data-v="arrive" aria-pressed="${arr}">Get there by</button></div>
+  const L=atTime(base,cur), id='lv-'+r+'-'+dkey(base), need=needFor(r).need;
+  const S=t=>Math.floor((t-need)/60000)*60000;           // start time for a leave time
+  const us=S(ub), curS=S(L);
+  let chips;
+  if(stm){
+    const opts=[0,5,10,15,20].map(m=>us-m*60000), on=opts.findIndex(t=>hhmm(t)===hhmm(curS)), custom=on<0;
+    chips=opts.map((t,i)=>`<button class="lchip" data-ract="pstart" data-id="${r}" data-v="${hhmm(t)}" data-b="${base}" aria-pressed="${i===on}">${short(t)}${i===0?'<small>usual</small>':''}</button>`).join('')+
+      `<label class="lchip custom ${custom?'on':''}" for="${id}"><input type="time" id="${id}" data-r="${r}" data-b="${base}" data-mode="start" value="${esc(hhmm(curS))}" aria-label="Custom start time"><small>custom</small></label>`;
+  }else{
+    const opts=[0,5,10,15,20].map(m=>hhmm(ub-m*60000)), custom=!opts.includes(cur), shown=t=>arr?t+W:t;
+    chips=opts.map((v,i)=>`<button class="lchip" data-ract="leave" data-id="${r}" data-v="${v}" data-b="${base}" aria-pressed="${v===cur}">${short(shown(atTime(base,v)))}${i===0?'<small>usual</small>':''}</button>`).join('')+
+      `<label class="lchip custom ${custom?'on':''}" for="${id}"><input type="time" id="${id}" data-r="${r}" data-b="${base}" data-mode="${arr?'arrive':'leave'}" value="${esc(hhmm(shown(L)))}" aria-label="${arr?'Custom arrival time':'Custom leave time'}"><small>custom</small></label>`;
+  }
+  const note=stm?`Start <b class="mono">${clock(curS)}</b> · leave <b class="mono">${clock(L)}</b> · there ~${clock(L+W)}`
+    :arr?`Get there <b class="mono">${clock(L+W)}</b> · leave <b class="mono">${clock(L)}</b> · start <b class="mono">${clock(curS)}</b>`
+    :`Out <b class="mono">${clock(L)}</b> · class ~${clock(L+W)} · start <b class="mono">${clock(curS)}</b>`;
+  const tail=planned?` · ${when} only · <button class="linkbtn" data-ract="resetday" data-id="${r}" data-b="${base}">Reset</button>${!stm&&settings.overrides[k]?` · <button class="linkbtn" data-ract="setusual" data-id="${r}" data-b="${base}">Make this my usual</button>`:''}`:'';
+  return `<div class="lpick"><div class="tmode three" role="group" aria-label="Plan by"><button data-ract="tmode" data-v="leave" aria-pressed="${mode==='leave'}">Leave by</button><button data-ract="tmode" data-v="arrive" aria-pressed="${arr}">Get there by</button><button data-ract="tmode" data-v="start" aria-pressed="${stm}">Start at</button></div>
     ${today?'':`<span class="hk">${esc(when)}</span>`}
-    <div class="chips">${opts.map((v,i)=>`<button class="lchip" data-ract="leave" data-id="${r}" data-v="${v}" data-b="${base}" aria-pressed="${v===cur}">${short(shown(atTime(base,v)))}${i===0?'<small>usual</small>':''}</button>`).join('')}
-      <label class="lchip custom ${custom?'on':''}" for="${id}"><input type="time" id="${id}" data-r="${r}" data-b="${base}" data-mode="${arr?'arrive':'leave'}" value="${esc(hhmm(shown(L)))}" aria-label="${arr?'Custom arrival time':'Custom leave time'}"><small>custom</small></label></div>
-    <span class="note">${arr?`Get there <b class="mono">${clock(L+W)}</b> · leave <b class="mono">${clock(L)}</b>`:`Out <b class="mono">${clock(L)}</b> · class ~${clock(L+W)}`}${cur!==usual?` · ${when} only · <button class="linkbtn" data-ract="setusual" data-id="${r}" data-b="${base}">Make this my usual</button>`:''}</span></div>`;
+    <div class="chips">${chips}</div>
+    <span class="note">${note}${tail}</span></div>`;
 }
 function heroHTML(r){
   if(R[r].dl){
@@ -382,7 +405,8 @@ function heroHTML(r){
   if(r==='night'){
     const base=new Date(); if(base.getHours()>=4)base.setDate(base.getDate()+1); base.setHours(12,0,0,0);
     const tr=routineFor(base), dayName=base.toLocaleDateString([], {weekday:'long'});
-    if(R[tr].dl){const sb=startByFor(tr,base.getTime());extra=`<div class="tmrw" style="--tc:${tr==='late'?'var(--sapphire)':'var(--peach)'}"><span class="ic">${ICON.alarm}</span><span class="t">${dayName} is a <b>${R[tr].label.toLowerCase()}</b>. Set your alarm for <b class="mono">${clock(sb.at-5*60000)}</b> and get up on the first one. That leaves 5 min to get out of bed before your <span class="mono">${clock(sb.at)}</span> start.</span></div>`}
+    if(R[tr].dl){const sb=startByFor(tr,base.getTime());extra=`<div class="tmrw" style="--tc:${tr==='late'?'var(--sapphire)':'var(--peach)'}"><span class="ic">${ICON.alarm}</span><span class="t">${dayName} is a <b>${R[tr].label.toLowerCase()}</b>. Set your alarm for <b class="mono">${clock(sb.at-5*60000)}</b> and get up on the first one. That leaves 5 min to get out of bed before your <span class="mono">${clock(sb.at)}</span> start.</span></div>
+      <div class="plan-tmrw"><span class="hk">Plan ${esc(dayName)} morning</span>${leavePick(tr,base.getTime())}</div>`}
     else extra=`<div class="tmrw" style="--tc:var(--green)"><span class="ic">${ICON.free}</span><span class="t">${dayName} is a <b>no-rush</b> day. No alarm needed.</span></div>`;
   }
   return `<section class="hero">
@@ -401,10 +425,12 @@ function parHTML(r){
           <input type="number" id="min-${esc(s.id)}" data-f="min" data-id="${esc(s.id)}" min="0" max="120" value="${Math.floor(s.target/60)}" aria-label="Minutes"><span class="unit">min</span>
           <input type="number" id="sec-${esc(s.id)}" data-f="sec" data-id="${esc(s.id)}" min="0" max="59" value="${s.target%60}" aria-label="Seconds"><span class="unit">sec</span>
           <label class="opt"><input type="checkbox" id="opt-${esc(s.id)}" data-f="opt" data-id="${esc(s.id)}" ${s.optional?'checked':''}>optional</label>
+          ${fam(r)==='night'?`<label class="opt"><input type="checkbox" id="wo-${esc(s.id)}" data-f="wash" data-id="${esc(s.id)}" ${s.washOnly?'checked':''}>hair-wash nights only</label>`:''}
           <span style="flex:1"></span>
         </div>
         <div class="editrow"><span class="unit" style="width:72px">Start when</span><input type="text" id="cs-${esc(s.id)}" data-f="start" data-id="${esc(s.id)}" value="${esc(s.start||'')}" placeholder="you begin" aria-label="Start when"></div>
         <div class="editrow"><span class="unit" style="width:72px">Done when</span><input type="text" id="ce-${esc(s.id)}" data-f="end" data-id="${esc(s.id)}" value="${esc(s.end||'')}" placeholder="it's fully done" aria-label="Done when"></div>
+        ${fam(r)==='night'&&!s.washOnly&&(s.washStart||s.washEnd||/shower|pj/i.test(s.name))?`<div class="editrow wash"><span class="unit" style="width:72px">Wash start</span><input type="text" id="wcs-${esc(s.id)}" data-f="washStart" data-id="${esc(s.id)}" value="${esc(s.washStart||'')}" placeholder="same as usual" aria-label="Hair-wash night start when"></div><div class="editrow wash"><span class="unit" style="width:72px">Wash done</span><input type="text" id="wce-${esc(s.id)}" data-f="washEnd" data-id="${esc(s.id)}" value="${esc(s.washEnd||'')}" placeholder="same as usual" aria-label="Hair-wash night done when"></div>`:''}
         <div class="editrow" style="justify-content:flex-end">
           <button class="icon" data-ract="up" data-id="${esc(s.id)}" aria-label="Move up" ${i===0?'disabled':''}>↑</button>
           <button class="icon" data-ract="down" data-id="${esc(s.id)}" aria-label="Move down" ${i===steps.length-1?'disabled':''}>↓</button>
@@ -415,7 +441,7 @@ function parHTML(r){
   const ss=stepStats(r);
   const rows=ss.map(x=>{
     const over=x.avg!=null&&x.avg>x.s.target*1000+5000;
-    return `<tr><td>${esc(x.s.name)}${x.s.optional?'<span class="tag">optional</span>':''}</td><td class="pv">${fmt(x.s.target*1000)}</td><td class="${over?'bad':''}">${x.avg==null?'–':fmt(x.avg)}</td><td class="${x.pb!=null?'gold':''}">${x.pb==null?'–':fmt(x.pb)}</td></tr>`}).join('');
+    return `<tr><td>${esc(x.s.name)}${x.s.optional?'<span class="tag">optional</span>':''}${x.s.washOnly?'<span class="tag">hair wash</span>':''}</td><td class="pv">${fmt(x.s.target*1000)}</td><td class="${over?'bad':''}">${x.avg==null?'–':fmt(x.avg)}</td><td class="${x.pb!=null?'gold':''}">${x.pb==null?'–':fmt(x.pb)}</td></tr>`}).join('');
   const sumPar=allMs(r), bests=ss.every(x=>x.pb!=null)?ss.reduce((a,x)=>a+x.pb,0):null;
   return `<div class="card" style="padding-block:14px 8px"><table class="par"><thead><tr><th>Step</th><th>Par</th><th>Avg</th><th>Best</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td>Total</td><td>${fmt(sumPar)}</td><td></td><td class="${bests?'gold':''}">${bests?fmt(bests):'–'}</td></tr></tfoot></table></div>
@@ -425,7 +451,7 @@ function parHTML(r){
 function howHTML(r){
   return `<details class="how"><summary>When to start and stop each timer</summary><div class="howbody">
     <p class="note" style="margin:0">A step starts the moment you begin it and ends when it's fully done, cleanup included. Walking to the next thing, or picking up your phone, is dead time.</p>
-    <ol>${stepsFor(r).map(s=>`<li><b>${esc(s.name)}</b><span><i>Start</i> when ${esc(s.start||'you begin')}</span><span><i>Done</i> when ${esc(s.end||"it's fully done")}</span></li>`).join('')}</ol>
+    <ol>${stepsFor(r).map(s=>`<li><b>${esc(s.name)}${s.washOnly?' <span class="tag">hair-wash nights</span>':''}</b><span><i>Start</i> when ${esc(s.start||'you begin')}</span><span><i>Done</i> when ${esc(s.end||"it's fully done")}</span>${s.washStart||s.washEnd?`<span class="washcue"><i>Hair-wash nights</i> ${s.washStart?'start when '+esc(s.washStart):''}${s.washStart&&s.washEnd?' · ':''}${s.washEnd?'done when '+esc(s.washEnd):''}</span>`:''}</li>`).join('')}</ol>
     <p class="note" style="margin:0">Change these in Edit steps.</p></div></details>`;
 }
 function badgesHTML(){
@@ -455,14 +481,14 @@ function renderHome(){
     }).join('')}</div></div>`:`<p class="empty">Finished ${R[r].label.toLowerCase()} runs land here. Tap one for the full breakdown.</p>`;
   const dayBtns=[1,2,3,4,5].map(d=>`<button class="day" data-ract="day" data-id="${d}" aria-pressed="${settings.lateDays.includes(d)}">${DAYS[d]}</button>`).join('');
   const lp=Math.round(lv.into/lv.need*100);
-  app.innerHTML=`<div class="wrap">
+  app.innerHTML=`<div class="wrap home"><div class="rcol rcol-a">
     <section class="lvl">
       <div class="lring" style="--p:${lp}"><div><small>LV</small><b>${lv.L}</b></div></div>
       <div class="lmid"><span class="ltitle">${lv.title}</span><div class="xpbar"><i style="width:${lp}%"></i></div><span class="lmeta"><b class="mono">${lv.into}/${lv.need} XP</b> · ${lv.need-lv.into} to level ${lv.L+1}</span></div>
       <div class="streak ${G.streak?'':'cold'}">${ICON.flame}<b>${G.streak}</b><small>streak</small></div>
     </section>
     <nav class="tabs" aria-label="Routine">${tabs}</nav>
-    ${heroHTML(r)}
+    ${heroHTML(r)}</div><div class="rcol rcol-b">
     ${weekHTML()}
     <section class="section"><h2>Insights</h2>${insights}</section>
     <section class="section"><div class="sechead"><h2>Splits${fam(r)==='morning'?' · all mornings':''}</h2>${editing?'':`<button class="linkbtn" data-ract="edit">Edit steps</button>`}</div>${parHTML(r)}</section>
@@ -480,7 +506,7 @@ function renderHome(){
         <div class="actions"><button class="btn" data-ract="export">Export routine data</button><button class="btn ghost" data-ract="importfile">Import a backup</button></div>
         ${importMsg?`<p class="msg ${importMsg.ok?'good':'bad'}">${esc(importMsg.text)}</p>`:''}</div>
     </div></details>
-  </div>`;
+  </div></div>`;
   liveLine();
 }
 
@@ -620,12 +646,12 @@ setInterval(()=>{if(view==='home')liveLine()},15000);
 
 function saveActive(){ls.set('daily.rc.active',active)}
 function startRun(){
-  const steps=stepsFor(sel);if(!steps.length)return;
+  const steps=runSteps(sel);if(!steps.length)return;
   G=game();
   const f=fam(sel), pb={};
   steps.forEach(s=>{const p=G.pb[f+'|'+s.name];if(p)pb[s.name]=p.v});
   active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,doneBy:sel==='night'&&settings.nightMode==='by'?nightTarget():null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
-  if(fam(sel)==='night'&&isHairWash(now())){active.hairWash=true;active.steps.forEach(s=>{if(/shower/i.test(s.name))s.target=hairShowerPar()})}
+  if(fam(sel)==='night'&&isHairWash(now())){active.hairWash=true;active.dryCue=true;active.steps.forEach((s,i)=>{const src=steps[i];if(/shower/i.test(s.name))s.target=hairShowerPar();if(src.washStart)s.start=src.washStart;if(src.washEnd)s.end=src.washEnd})}
   saveActive();view='run';confirmQuit=false;editing=false;lock();render();
 }
 function advance(){
@@ -663,6 +689,7 @@ function complete(end,early){
   const res={id:'r'+now(),routine:a.routine,date:a.startedAt,total:Math.max(0,end-a.startedAt),records:a.records,trackGaps:a.trackGaps,leaveBy:a.leaveBy};
   if(early)res.endedEarly=true;
   if(a.hairWash)res.hairWash=true;
+  if(a.dryCue)res.dryCue=true;
   runs.unshift(res);sortRuns(runs);saveRunsLocal();pushRun(res);autoPars();
   active=null;ls.set('daily.rc.active',null);unlock();
   sel=res.routine;viewing=res.id;view='results';delArmed=false;justFinished=true;fixMsg=null;render();window.scrollTo(0,0);
@@ -804,10 +831,12 @@ app.addEventListener('click',e=>{
   switch(act){
     case 'nmode':settings.nightMode=b.dataset.v==='by'?'by':'any';persistSettings(true);refresh();break;
     case 'nby':settings.nightBy=b.dataset.v;settings.nightMode='by';persistSettings(true);refresh();break;
-    case 'tmode':settings.timeMode=b.dataset.v==='arrive'?'arrive':'leave';persistSettings(true);refresh();break;
+    case 'tmode':settings.timeMode=['arrive','start'].includes(b.dataset.v)?b.dataset.v:'leave';persistSettings(true);refresh();break;
     case 'sel':sel=id;userSel=true;editing=false;importMsg=null;render();break;
     case 'start':startRun();break;
     case 'leave':setLeave(id,Number(b.dataset.b),b.dataset.v);break;
+    case 'pstart':setStart(id,Number(b.dataset.b),b.dataset.v);break;
+    case 'resetday':resetDay(id,Number(b.dataset.b));break;
     case 'setusual':{const bb=Number(b.dataset.b),v=leaveFor(id,bb);settings.leave[id]=v;delete settings.overrides[dkey(bb)+'|'+id];persistSettings(true);refresh();break}
     case 'edit':editing=true;render();break;
     case 'editdone':settings.steps[fam(sel)]=list.filter(s=>s.name.trim());persistSettings(true);editing=false;render();break;
@@ -852,11 +881,13 @@ app.addEventListener('click',e=>{
 });
 app.addEventListener('input',e=>{
   const el=e.target, f=el.dataset&&el.dataset.f;
-  if(!f||f==='opt')return;
+  if(!f||f==='opt'||f==='wash')return;
   const s=stepsFor(sel).find(x=>x.id===el.dataset.id);if(!s)return;
   if(f==='name')s.name=el.value;
   else if(f==='start'){s.start=el.value;syncCue(s,'start')}
   else if(f==='end'){s.end=el.value;syncCue(s,'end')}
+  else if(f==='washStart'){s.washStart=el.value}
+  else if(f==='washEnd'){s.washEnd=el.value}
   else{
     const m=Math.max(0,parseInt(document.getElementById('min-'+s.id).value)||0);
     const sec=Math.min(59,Math.max(0,parseInt(document.getElementById('sec-'+s.id).value)||0));
@@ -870,9 +901,10 @@ app.addEventListener('change',e=>{
   if(el.id==='gaps'){settings.trackGaps=el.checked;persistSettings()}
   else if(el.id==='wkend'){settings.freeWeekends=el.checked;persistSettings(true);refresh()}
   else if(el.id==='walk'){settings.walk=Math.max(0,Math.min(90,parseInt(el.value)||0));persistSettings(true);refresh()}
-  else if(el.id&&el.id.startsWith('lv-')&&el.value){const bb=Number(el.dataset.b);let v=el.value;if(el.dataset.mode==='arrive')v=hhmm(atTime(bb,v)-settings.walk*60000);setLeave(el.dataset.r,bb,v)}
+  else if(el.id&&el.id.startsWith('lv-')&&el.value){const bb=Number(el.dataset.b);let v=el.value;if(el.dataset.mode==='start'){setStart(el.dataset.r,bb,v);return}if(el.dataset.mode==='arrive')v=hhmm(atTime(bb,v)-settings.walk*60000);setLeave(el.dataset.r,bb,v)}
   else if(el.id==='nby-c'&&el.value){settings.nightBy=el.value;settings.nightMode='by';persistSettings(true);refresh()}
   else if(el.id&&el.id.startsWith('leave-')&&el.value){settings.leave[el.id.slice(6)]=el.value;persistSettings(true);refresh()}
+  else if(el.dataset&&el.dataset.f==='wash'){const s=stepsFor(sel).find(x=>x.id===el.dataset.id);if(s){s.washOnly=el.checked;persistSettings(true);refresh()}}
   else if(el.dataset&&el.dataset.f==='opt'){const s=stepsFor(sel).find(x=>x.id===el.dataset.id);if(s){s.optional=el.checked;persistSettings()}}
 });
 
