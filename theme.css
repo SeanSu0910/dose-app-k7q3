@@ -398,3 +398,43 @@ body.mini-on .toast{bottom:calc(max(8px,calc(var(--sab) - 20px)) + 150px)}
 #kset .req-old .reqs{margin-top:8px}
 #kset .linkbtn{background:none;border:0;padding:6px 2px;color:var(--mauve);font:800 13px/1 var(--font);cursor:pointer}
 #rv .plan-tmrw .lpick > .hk{display:none}
+
+/* ---------- v3.7: Plan — one control on Routine (morning, night, tomorrow) and the Brief ---------- */
+:is(#rv,#brief) .kplan{display:flex;flex-direction:column;gap:12px;text-align:left}
+:is(#rv,#brief) .kplan button{font-family:var(--font);cursor:pointer}
+:is(#rv,#brief) .kplan .pseg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border-radius:12px;background:var(--crust);border:1px solid var(--s1)}
+:is(#rv,#brief) .kplan .pseg button{border:0;background:transparent;color:var(--sub0);font:800 11.5px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;padding:0 6px;min-height:38px;border-radius:9px;white-space:nowrap}
+:is(#rv,#brief) .kplan .pseg button[aria-pressed="true"]{background:var(--violet);color:var(--text)}
+:is(#rv,#brief) .kplan .ptime{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:10px}
+:is(#rv,#brief) .kplan .pstep{height:52px;border-radius:14px;border:1px solid var(--s1);background:var(--s0);color:var(--text);font:800 16px/1 var(--font)}
+:is(#rv,#brief) .kplan .pstep:active{transform:scale(.96)}
+:is(#rv,#brief) .kplan .pbig{position:relative;display:flex;align-items:center;justify-content:center;height:64px;border-radius:16px;background:var(--crust);border:1px solid var(--s1);cursor:pointer}
+:is(#rv,#brief) .kplan .pbig span{font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1;background:linear-gradient(115deg,var(--lavender),var(--pink) 60%,var(--peach));-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 .04em}
+:is(#rv,#brief) .kplan .pbig input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;margin:0;cursor:pointer;font-size:16px}
+:is(#rv,#brief) .kplan .pnone{margin:0;font:600 14px/1.45 var(--font);color:var(--sub0)}
+:is(#rv,#brief) .kplan .pnone b{color:var(--text)}
+:is(#rv,#brief) .kplan .psum{display:flex;justify-content:space-between;gap:8px;font:600 13px/1.3 var(--font);color:var(--sub0)}
+:is(#rv,#brief) .kplan .psum span{flex:1;text-align:center;padding:7px 4px;border-radius:10px;background:rgba(255,255,255,.03)}
+:is(#rv,#brief) .kplan .psum span b{color:var(--sub1);font-weight:800}
+:is(#rv,#brief) .kplan .psum span.on{background:rgba(183,162,201,.12);color:var(--mauve)}
+:is(#rv,#brief) .kplan .psum span.on b{color:var(--text)}
+:is(#rv,#brief) .kplan .pfoot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font:700 12.5px/1.3 var(--font);color:var(--ov1)}
+:is(#rv,#brief) .kplan .pfoot small{font:inherit;margin-right:auto}
+:is(#rv,#brief) .kplan .pfoot .linkbtn{background:none;border:0;padding:4px 0;color:var(--mauve);font:800 13px/1 var(--font)}
+:is(#rv,#brief) .kplan.compact{gap:10px}
+:is(#rv,#brief) .kplan.compact .pseg button{min-height:34px;font-size:10.5px}
+:is(#rv,#brief) .kplan.compact .ptime{grid-template-columns:44px 1fr 44px;gap:8px}
+:is(#rv,#brief) .kplan.compact .pstep{height:44px;border-radius:12px;font-size:15px}
+:is(#rv,#brief) .kplan.compact .pbig{height:52px;border-radius:14px}
+:is(#rv,#brief) .kplan.compact .pbig span{font-size:30px}
+:is(#rv,#brief) .kplan.compact .psum{font-size:12.5px}
+#rv .plan-tmrw .talarm{display:flex;align-items:center;gap:8px;margin:0;font:600 13.5px/1.4 var(--font);color:var(--sub1)}
+#rv .plan-tmrw .talarm svg{width:17px;height:17px;flex:none;color:var(--peach)}
+#rv .plan-tmrw .talarm b{color:var(--text)}
+.b-plan{margin:14px 0 4px;padding-top:14px;border-top:1px solid var(--line,rgba(255,255,255,.08));display:flex;flex-direction:column;gap:10px;text-align:left}
+.b-plan > .k{font:800 11px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--mauve)}
+:is(#rv,#brief) .kplan .pbig span,:is(#rv,#brief) .kplan .psum b{font-variant-numeric:tabular-nums}
+:is(#rv,#brief) .kplan .psum span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;white-space:nowrap}
+:is(#rv,#brief) .kplan .psum small{font:800 10.5px/1 var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--ov1)}
+:is(#rv,#brief) .kplan .psum span.on small{color:var(--mauve)}
+:is(#rv,#brief) .kplan .psum b{font:800 14.5px/1.1 var(--font);color:var(--sub1)}

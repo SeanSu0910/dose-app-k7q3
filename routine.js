@@ -70,7 +70,8 @@ function normalize(raw){
     starts:pruneOv(s.starts),
     hairWashShower:typeof s.hairWashShower==='number'?s.hairWashShower:null,
     timeMode:['arrive','start'].includes(s.timeMode)?s.timeMode:'leave',
-    nightMode:s.nightMode==='by'?'by':'any',
+    nightMode:['by','start'].includes(s.nightMode)?s.nightMode:'any',
+    nightStart:/^\d\d:\d\d$/.test(s.nightStart||'')?s.nightStart:null,
     nightBy:/^\d\d:\d\d$/.test(s.nightBy||'')?s.nightBy:'23:30'
   };
 }
@@ -151,22 +152,14 @@ function setStart(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;delete 
 function resetDay(r,base){const k=dkey(base)+'|'+r;delete settings.overrides[k];delete settings.starts[k];persistSettings(true);refresh()}
 function startByFor(r,base,lv){const L=atTime(base,lv||leaveFor(r,base));const n=needFor(r);return {L,need:n.need,basis:n.basis,at:Math.floor((L-n.need)/60000)*60000}}
 /* night "done by": the time belongs to tonight (an after-midnight time means tomorrow's early hours) */
-function nightTarget(t){
-  t=t||now();const d=new Date(t),h=d.getHours(),[th]=settings.nightBy.split(':').map(Number);
-  let T=atTime(t,settings.nightBy);
+function nightTarget(t){return nightAt(settings.nightBy,t)}
+function nightStartT(t){return nightAt(settings.nightStart||hhmm(nightTarget(t)-typicalFor('night').ms),t)}
+function nightAt(v,t){
+  t=t||now();const d=new Date(t),h=d.getHours(),[th]=String(v).split(':').map(Number);
+  let T=atTime(t,v);
   if(h>=12&&th<12)T+=86400000;        // evening now, target after midnight
   else if(h<4&&th>=12)T-=86400000;    // after midnight now, target was last evening
   return T;
-}
-function nightPick(){
-  const by=settings.nightMode==='by', T=nightTarget(), ty=typicalFor('night');
-  const opts=['22:30','23:00','23:30','00:00','00:30'], custom=!opts.includes(settings.nightBy);
-  const lbl=v=>clock(atTime(now(),v)).replace(/:00(?=\s)/,'');
-  return `<div class="lpick"><div class="tmode" role="group" aria-label="Finish time"><button data-ract="nmode" data-v="any" aria-pressed="${!by}">Whenever</button><button data-ract="nmode" data-v="by" aria-pressed="${by}">Done by</button></div>
-    ${by?`<div class="chips">${opts.map(v=>`<button class="lchip" data-ract="nby" data-v="${v}" aria-pressed="${v===settings.nightBy}">${esc(lbl(v))}</button>`).join('')}
-      <label class="lchip custom ${custom?'on':''}" for="nby-c"><input type="time" id="nby-c" value="${esc(settings.nightBy)}" aria-label="Custom finish time"><small>custom</small></label></div>
-    <span class="note">Done by <b class="mono">${clock(T)}</b> · start by <b class="mono">${clock(Math.floor((T-ty.ms)/60000)*60000)}</b></span>`
-    :`<span class="note">No finish time. Start whenever you're ready.</span>`}</div>`;
 }
 function washExtraMs(t){const sh=showerStep();return ((sh?hairShowerPar()-sh.target:0)+settings.steps.night.filter(s=>s.washOnly).reduce((a,s)=>a+s.target,0))*1000}
 function typicalFor(r){
@@ -333,6 +326,12 @@ function doorSVG(list,r){
 function liveLine(){
   const el=document.getElementById('live');if(!el)return;
   const r=sel, t=now();
+  if(r==='night'&&settings.nightMode==='start'){
+    const S=nightStartT(t), d=S-t;
+    if(d>=60000){el.className='count good';el.textContent=`Start in ${mins(d)}`}
+    else if(d>-60000){el.className='count good';el.textContent='Start now, right on time'}
+    else{el.className='count bad';el.textContent=`${mins(-d)} past your start time`}
+    return}
   if(r==='night'&&settings.nightMode==='by'){
     const ty=typicalFor(r), T=nightTarget(t), slack=T-ty.ms-t;
     if(slack>=60000){el.className='count good';el.innerHTML=`Start by <b class="mono">${clock(Math.floor((T-ty.ms)/60000)*60000)}</b>`}
@@ -364,57 +363,99 @@ function weekHTML(){
   }).join('');
   return `<div class="card"><div class="ch"><b>This week</b><span>${done?`${ok} of ${done} on time`:'Fresh week, nothing logged yet'}${G.streak?` · ${G.streak} in a row`:''}</span></div><div class="week">${cells}</div></div>`;
 }
-function leavePick(r,base){
-  const usual=settings.leave[r], cur=leaveFor(r,base), ub=atTime(base,usual), W=settings.walk*60000, mode=settings.timeMode, arr=mode==='arrive', stm=mode==='start';
-  const k=dkey(base)+'|'+r, planned=!!(settings.overrides[k]||settings.starts[k]);
-  const short=t=>clock(t).replace(/\s?[AP]M/i,'');
-  const today=sameDay(base,now()), when=today?'today':new Date(base).toLocaleDateString([], {weekday:'long'});
-  const L=atTime(base,cur), id='lv-'+r+'-'+dkey(base), need=needFor(r).need;
-  const S=t=>Math.floor((t-need)/60000)*60000;           // start time for a leave time
-  const us=S(ub), curS=S(L);
-  let chips;
-  if(stm){
-    const opts=[0,5,10,15,20].map(m=>us-m*60000), on=opts.findIndex(t=>hhmm(t)===hhmm(curS)), custom=on<0;
-    chips=opts.map((t,i)=>`<button class="lchip" data-ract="pstart" data-id="${r}" data-v="${hhmm(t)}" data-b="${base}" aria-pressed="${i===on}">${short(t)}${i===0?'<small>usual</small>':''}</button>`).join('')+
-      `<label class="lchip custom ${custom?'on':''}" for="${id}"><input type="time" id="${id}" data-r="${r}" data-b="${base}" data-mode="start" value="${esc(hhmm(curS))}" aria-label="Custom start time"><small>custom</small></label>`;
-  }else{
-    const opts=[0,5,10,15,20].map(m=>hhmm(ub-m*60000)), custom=!opts.includes(cur), shown=t=>arr?t+W:t;
-    chips=opts.map((v,i)=>`<button class="lchip" data-ract="leave" data-id="${r}" data-v="${v}" data-b="${base}" aria-pressed="${v===cur}">${short(shown(atTime(base,v)))}${i===0?'<small>usual</small>':''}</button>`).join('')+
-      `<label class="lchip custom ${custom?'on':''}" for="${id}"><input type="time" id="${id}" data-r="${r}" data-b="${base}" data-mode="${arr?'arrive':'leave'}" value="${esc(hhmm(shown(L)))}" aria-label="${arr?'Custom arrival time':'Custom leave time'}"><small>custom</small></label>`;
+/* ---------- Plan: one control for every routine ----------
+   mornings: Leave by / Get there by / Start at — for that one day (Reset goes back to usual)
+   night:    Start at / Finish by — or no plan (start whenever)
+   Used on the Routine screen and, compact, on the Brief (RC.plan). */
+const PLAN_M=[['leave','Leave by'],['arrive','Get there by'],['start','Start at']], PLAN_N=[['start','Start at'],['by','Finish by']];
+function planState(r,base){
+  base=base||now();
+  if(fam(r)==='night'){
+    const m=settings.nightMode, ty=typicalFor('night').ms;
+    if(m==='by'){const T=nightTarget(),S=Math.floor((T-ty)/60000)*60000;return {night:true,mode:m,val:T,S,E:T,ty,planned:true}}
+    if(m==='start'){const S=nightStartT();return {night:true,mode:m,val:S,S,E:S+ty,ty,planned:true}}
+    return {night:true,mode:'any',val:null,ty,planned:false};
   }
-  const note=stm?`Start <b class="mono">${clock(curS)}</b> · leave <b class="mono">${clock(L)}</b> · there ~${clock(L+W)}`
-    :arr?`Get there <b class="mono">${clock(L+W)}</b> · leave <b class="mono">${clock(L)}</b> · start <b class="mono">${clock(curS)}</b>`
-    :`Out <b class="mono">${clock(L)}</b> · class ~${clock(L+W)} · start <b class="mono">${clock(curS)}</b>`;
-  const tail=planned?` · ${when} only · <button class="linkbtn" data-ract="resetday" data-id="${r}" data-b="${base}">Reset</button>${!stm&&settings.overrides[k]?` · <button class="linkbtn" data-ract="setusual" data-id="${r}" data-b="${base}">Make this my usual</button>`:''}`:'';
-  return `<div class="lpick"><div class="tmode three" role="group" aria-label="Plan by"><button data-ract="tmode" data-v="leave" aria-pressed="${mode==='leave'}">Leave by</button><button data-ract="tmode" data-v="arrive" aria-pressed="${arr}">Get there by</button><button data-ract="tmode" data-v="start" aria-pressed="${stm}">Start at</button></div>
-    ${today?'':`<span class="hk">${esc(when)}</span>`}
-    <div class="chips">${chips}</div>
-    <span class="note">${note}${tail}</span></div>`;
+  const k=dkey(base)+'|'+r, L=atTime(base,leaveFor(r,base)), need=needFor(r).need, S=Math.floor((L-need)/60000)*60000, W=settings.walk*60000, mode=settings.timeMode;
+  return {night:false,mode,L,S,A:L+W,W,val:mode==='arrive'?L+W:mode==='start'?S:L,planned:!!(settings.overrides[k]||settings.starts[k]),hasOv:!!settings.overrides[k]};
 }
+function planHTML(r,base,compact){
+  base=base||now();const st=planState(r,base), d='data-r="'+r+'" data-b="'+base+'"';
+  const tabs=(st.night?PLAN_N:PLAN_M).map(([v,l])=>`<button data-pact="mode" ${d} data-v="${v}" aria-pressed="${st.mode===v}">${l}</button>`).join('');
+  const t12=t=>clock(t).replace(/^0/,'');
+  let big, sum;
+  if(st.mode==='any'){
+    big=`<p class="pnone">No plan, start whenever. Pick <b>Start at</b> or <b>Finish by</b> to set one.</p>`;
+    sum=`<span><small>Takes about</small><b>${Math.round(st.ty/60000)} min</b></span>`;
+  }else{
+    big=`<div class="ptime"><button class="pstep" data-pact="step" ${d} data-v="-5" aria-label="5 minutes earlier">−5</button>
+      <label class="pbig"><span>${esc(t12(st.val))}</span><input type="time" data-pin="1" ${d} value="${esc(hhmm(st.val))}" aria-label="${esc((st.night?PLAN_N:PLAN_M).find(x=>x[0]===st.mode)[1])} time"></label>
+      <button class="pstep" data-pact="step" ${d} data-v="5" aria-label="5 minutes later">+5</button></div>`;
+    sum=st.night
+      ?`<span class="${st.mode==='start'?'on':''}"><small>Start</small><b>${t12(st.S)}</b></span><span class="${st.mode==='by'?'on':''}"><small>Done${st.mode==='start'?' about':''}</small><b>${t12(st.E)}</b></span>`
+      :`<span class="${st.mode==='start'?'on':''}"><small>Start</small><b>${t12(st.S)}</b></span><span class="${st.mode==='leave'?'on':''}"><small>Leave</small><b>${t12(st.L)}</b></span><span class="${st.mode==='arrive'?'on':''}"><small>There</small><b>${t12(st.A)}</b></span>`;
+  }
+  const foot=st.planned?(st.night?`<button class="linkbtn" data-pact="reset" ${d}>Clear plan</button>`
+      :`<small>${sameDay(base,now())?'Today':esc(new Date(base).toLocaleDateString([], {weekday:'long'}))} only</small><button class="linkbtn" data-pact="reset" ${d}>Reset to usual</button>${st.hasOv?`<button class="linkbtn" data-pact="usual" ${d}>Make usual</button>`:''}`)
+    :(st.night?'':`<small>Your usual</small>`);
+  return `<div class="kplan${compact?' compact':''}${st.night?' night':''}"><div class="pseg" role="group" aria-label="Plan by">${tabs}</div>${big}<div class="psum">${sum}</div>${foot?`<div class="pfoot">${foot}</div>`:''}</div>`;
+}
+function planSet(r,base,mode,v){ // v = 'HH:MM' for the time shown in the current mode
+  if(fam(r)==='night'){if(settings.nightMode==='by')settings.nightBy=v;else settings.nightStart=v;persistSettings(true);refresh();return planDone()}
+  if(mode==='start')setStart(r,base,v);
+  else if(mode==='arrive')setLeave(r,base,hhmm(atTime(base,v)-settings.walk*60000));
+  else setLeave(r,base,v);
+  planDone();
+}
+function planDone(){try{document.dispatchEvent(new CustomEvent('kairos:plan'))}catch(e){}}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-pact]');if(!b)return;
+  const r=b.dataset.r, base=Number(b.dataset.b)||now(), a=b.dataset.pact;if(!R[r])return;
+  if(a==='mode'){
+    if(fam(r)==='night'){const v=b.dataset.v;if(v==='start'&&!settings.nightStart)settings.nightStart=hhmm(Math.round((nightTarget()-typicalFor('night').ms)/300000)*300000);settings.nightMode=v}
+    else settings.timeMode=b.dataset.v;
+    persistSettings(true);refresh();planDone();
+  }else if(a==='step'){const st=planState(r,base);if(st.val!=null)planSet(r,base,st.mode,hhmm(st.val+Number(b.dataset.v)*60000))}
+  else if(a==='reset'){if(fam(r)==='night'){settings.nightMode='any';persistSettings(true);refresh();planDone()}else{resetDay(r,base);planDone()}}
+  else if(a==='usual'){settings.leave[r]=leaveFor(r,base);delete settings.overrides[dkey(base)+'|'+r];persistSettings(true);refresh();planDone()}
+});
+// desktop browsers don't open a hidden time input on click; ask for the picker explicitly
+document.addEventListener('click',ev=>{const i=ev.target.closest&&ev.target.closest('.pbig input');if(i&&i.showPicker&&!('ontouchstart' in window)){try{i.showPicker()}catch(e){}}});
+document.addEventListener('change',ev=>{
+  const el=ev.target;if(!el.dataset||!el.dataset.pin||!el.value)return;
+  const r=el.dataset.r, base=Number(el.dataset.b)||now();if(!R[r])return;
+  planSet(r,base,fam(r)==='night'?settings.nightMode:settings.timeMode,el.value);
+});
 function heroHTML(r){
   if(R[r].dl){
     const sb=startByFor(r,now());
     return `<section class="hero">
-      <div><span class="hk">Start by</span><span class="bigtime grad">${esc(clock(sb.at))}</span><div><span class="count" id="live"></span></div></div>
-      ${leavePick(r,now())}
+      <span class="hk">Plan · this morning</span>
+      ${planHTML(r,now())}
+      <div><span class="count" id="live"></span></div>
       <p class="basis">${sb.basis}</p>
       <button class="go" data-ract="start">${ICON.play}Start ${r==='late'?'late start':'morning'}</button></section>`;
   }
   const ty=typicalFor(r);
-  let extra='';
-  if(r==='night'){
-    const base=new Date(); if(base.getHours()>=4)base.setDate(base.getDate()+1); base.setHours(12,0,0,0);
-    const tr=routineFor(base), dayName=base.toLocaleDateString([], {weekday:'long'});
-    if(R[tr].dl){const sb=startByFor(tr,base.getTime());extra=`<div class="tmrw" style="--tc:${tr==='late'?'var(--sapphire)':'var(--peach)'}"><span class="ic">${ICON.alarm}</span><span class="t">${dayName} is a <b>${R[tr].label.toLowerCase()}</b>. Set your alarm for <b class="mono">${clock(sb.at-5*60000)}</b> and get up on the first one. That leaves 5 min to get out of bed before your <span class="mono">${clock(sb.at)}</span> start.</span></div>
-      <div class="plan-tmrw"><span class="hk">Plan ${esc(dayName)} morning</span>${leavePick(tr,base.getTime())}</div>`}
-    else extra=`<div class="tmrw" style="--tc:var(--green)"><span class="ic">${ICON.free}</span><span class="t">${dayName} is a <b>no-rush</b> day. No alarm needed.</span></div>`;
-  }
+  const basis=`Takes about <b class="mono">${Math.round(ty.ms/60000)} min</b>, based on ${ty.from}. ${r==='free'?'No deadline. Same steps as your school mornings, so every split still counts toward your bests.':'Par is '+fmt(allMs(r))+'.'}${r==='night'&&isHairWash(now())?' Hair wash tonight, so the shower par is <b class="mono">'+fmt(hairShowerPar()*1000)+'</b>.':''}`;
+  if(r!=='night')return `<section class="hero">
+    <div><span class="hk">Takes about</span><span class="bigtime grad">${Math.round(ty.ms/60000)}<span style="font-size:.42em;letter-spacing:-.02em"> min</span></span><div><span class="count" id="live"></span></div></div>
+    <p class="basis">${basis}</p>
+    <button class="go" data-ract="start">${ICON.play}Start no-rush run</button></section>`;
+  const base=new Date(); if(base.getHours()>=4)base.setDate(base.getDate()+1); base.setHours(12,0,0,0);
+  const tr=routineFor(base), dayName=base.toLocaleDateString([], {weekday:'long'});
+  let extra;
+  if(R[tr].dl){const sb=startByFor(tr,base.getTime());extra=`<div class="plan-tmrw"><span class="hk">Plan ${esc(dayName)} morning</span>
+      <p class="talarm">${ICON.alarm}<span>${esc(R[tr].label)} · alarm <b class="mono">${clock(sb.at-5*60000)}</b>, then start at <b class="mono">${clock(sb.at)}</b></span></p>
+      ${planHTML(tr,base.getTime(),true)}</div>`}
+  else extra=`<div class="tmrw" style="--tc:var(--green)"><span class="ic">${ICON.free}</span><span class="t">${dayName} is a <b>no-rush</b> day. No alarm needed.</span></div>`;
   return `<section class="hero">
-    <div><span class="hk">${r==='night'?'Tonight takes about':'Takes about'}</span><span class="bigtime grad">${Math.round(ty.ms/60000)}<span style="font-size:.42em;letter-spacing:-.02em"> min</span></span><div><span class="count" id="live"></span></div></div>
-    <p class="basis">Based on ${ty.from}. ${r==='free'?'No deadline. Same steps as your school mornings, so every split still counts toward your bests.':'Par is '+fmt(allMs(r))+'.'}${r==='night'&&isHairWash(now())?' Hair wash tonight, so the shower par is <b class="mono">'+fmt(hairShowerPar()*1000)+'</b>.':''}</p>
-    ${r==='night'?nightPick():''}
+    <span class="hk">Plan · tonight</span>
+    ${planHTML('night',now())}
+    <div><span class="count" id="live"></span></div>
+    <p class="basis">${basis}</p>
     ${extra}
-    <button class="go" data-ract="start">${ICON.play}Start ${r==='night'?'night':'no-rush run'}</button></section>`;
+    <button class="go" data-ract="start">${ICON.play}Start night</button></section>`;
 }
 function parHTML(r){
   const steps=stepsFor(r);
@@ -650,7 +691,7 @@ function startRun(){
   G=game();
   const f=fam(sel), pb={};
   steps.forEach(s=>{const p=G.pb[f+'|'+s.name];if(p)pb[s.name]=p.v});
-  active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,doneBy:sel==='night'&&settings.nightMode==='by'?nightTarget():null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
+  active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,doneBy:sel==='night'&&settings.nightMode==='by'?nightTarget():sel==='night'&&settings.nightMode==='start'?nightStartT()+typicalFor('night').ms:null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
   if(fam(sel)==='night'&&isHairWash(now())){active.hairWash=true;active.dryCue=true;active.steps.forEach((s,i)=>{const src=steps[i];if(/shower/i.test(s.name))s.target=hairShowerPar();if(src.washStart)s.start=src.washStart;if(src.washEnd)s.end=src.washEnd})}
   saveActive();view='run';confirmQuit=false;editing=false;lock();render();
 }
@@ -912,6 +953,7 @@ window.RC={
   start(r){if(r&&R[r]){sel=r;userSel=true}if(!active)startRun();else{view='run';render()}},
   select(r){if(r&&R[r]){sel=r;userSel=true;if(view!=='run'){view='home';render()}}},
   startBy(r,base){try{return startByFor(r,base||now())}catch(e){return null}},
+  plan(r,base,compact){try{return R[r]?planHTML(r,base,compact):''}catch(e){return ''}},
   typical(r){try{return typicalFor(r)}catch(e){return null}},
   isRunning(){return !!active},
   lastDone(f){

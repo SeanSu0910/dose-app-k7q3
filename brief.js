@@ -266,6 +266,12 @@
       <div class="b-done">${stats}</div><p class="b-leak">${d.leak}</p>${extra || ''}
       <button class="b-btn block" data-b="open-run" data-id="${E(d.id)}">See splits</button></div>`;
   }
+  const planBox = (r, base) => {
+    if (!(window.RC && RC.plan)) return '';
+    const d = new Date(base), t = new Date(), k = x => x.toDateString(), tm = new Date(t); tm.setDate(t.getDate() + 1);
+    const label = k(d) === k(t) ? 'Plan this morning' : k(d) === k(tm) ? 'Plan tomorrow morning' : 'Plan ' + d.toLocaleDateString([], { weekday: 'long' }) + ' morning';
+    return `<div class="b-plan"><div class="k">${label}</div>${RC.plan(r, base, true)}</div>`;
+  };
   function heroHTML(b) {
     if (!window.RC) return '';
     const dt = b.dayType || {};
@@ -277,13 +283,14 @@
         let alarm = '';
         if (dt.school !== false && dt.leaveBy) { const sb = RC.startBy(r, base); if (sb) alarm = `<p class="b-leak">Tomorrow: alarm <b>${E(clockOf(sb.at - 5 * 60e3))}</b> · start by <b>${E(clockOf(sb.at))}</b> to leave at ${E(hm12(dt.leaveBy))}.</p>`; }
         else alarm = '<p class="b-leak">No school tomorrow, so no alarm needed.</p>';
-        return doneHTML(nd, alarm);
+        return doneHTML(nd, alarm + (dt.school !== false && dt.leaveBy ? planBox(r, base) : ''));
       }
       if (dt.school === false || !dt.leaveBy) return `<div class="b-card"><div class="b-t"><h2>${ICO.clock}Tomorrow morning</h2></div><p class="b-muted">No school tomorrow, so no alarm needed. Your routine opens to No rush.</p><button class="b-btn vio block" data-b="night">${ICO.play}Start night routine</button></div>`;
       const sb = RC.startBy(r, base);
       if (!sb) return '';
       return `<div class="b-card hl"><div class="b-hero"><div><div class="k">Alarm for</div><div class="big num">${E(clockOf(sb.at - 5 * 60e3))}</div></div>
-        <div class="why">Start by <b>${E(clockOf(sb.at))}</b> to leave at ${E(hm12(dt.leaveBy))}. ${E(sb.basis)}${dt.hairWash ? ' Hair wash tonight, so the shower runs longer.' : ''}</div></div>
+        <div class="why">Start by <b>${E(clockOf(sb.at))}</b>, leave ${E(clockOf(sb.L))}.${dt.hairWash ? ' Hair wash tonight, so the shower runs longer.' : ''}</div></div>
+        ${planBox(r, base)}
         <button class="b-btn vio block" data-b="night">${ICO.play}Start night routine</button></div>`;
     }
     if (!isLatest(b) || b.for !== todayKey()) return '';
@@ -299,6 +306,7 @@
     const late = Date.now() > sb.at;
     return `<div class="b-card hl"><div class="b-hero"><div><div class="k">Start by</div><div class="big num">${E(clockOf(sb.at))}</div></div>
       <div class="why">${late ? '<b style="color:var(--red)">Behind already.</b> Skip the optional step. ' : ''}${E(sb.basis)}</div></div>
+      ${planBox(r, Date.now())}
       <button class="b-btn pri block" data-b="start" data-r="${E(r)}">${ICO.play}Start ${E(RC.label(r).toLowerCase())} routine</button>
       ${b.routineNote ? `<p class="b-small">${E(b.routineNote)}</p>` : ''}</div>`;
   }
@@ -503,6 +511,7 @@
     }
   });
 
+  document.addEventListener('kairos:plan', () => render());
   LIFE.on(what => { if (what === 'brief' || what === 'answers' || what === 'bring' || what === 'status' || what === 'data' || what === 'prefs') render(); });
   window.BRIEF = { render, reset() { viewId = null; render(); } };
 })();

@@ -1,8 +1,11 @@
 /* Kairos — main Settings: app version + what's new, update check, sync status, export / import everything. */
-const KAIROS_VERSION = '3.6.0'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
+const KAIROS_VERSION = '3.7.0'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
 const KAIROS_NEW = {
-  version: '3.6.0', date: 'Dec 3, 2026',
+  version: '3.7.0', date: 'Dec 3, 2026',
   items: [
+    'Plan, redone: every routine now opens on one Plan control. Mornings: pick Leave by, Get there by or Start at, then set one big time with \u22125 / +5 (or tap the time to type it). Underneath you always see all three: start, leave and when you\u2019ll get there. It only changes that day; Reset to usual puts it back.',
+    'Night: the same Plan with Start at or Finish by (or no plan, start whenever). Below it, Plan tomorrow morning sits right on the Night screen with the alarm time.',
+    'The Brief has a smaller Plan card too: Plan tomorrow morning on the evening brief, Plan this morning on the morning brief. Changes show up everywhere at once.',
     'Plan tomorrow the night before: the Night screen now has "Plan <day> morning" with Leave by, Get there by or Start at. It only changes that one morning (tap Reset to undo), and tomorrow\u2019s alarm time updates with it.',
     'Start at: pick when you\u2019ll start your morning routine instead of when you leave. Kairos works out your leave time from how long your mornings usually take. Works on the morning screen too.',
     'Hair-wash nights: the shower gets its own longer par that learns from your hair-wash nights, any step can have separate hair-wash start and done cues, and a step can be set to run on hair-wash nights only (Edit steps).',
