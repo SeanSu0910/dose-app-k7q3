@@ -39,8 +39,12 @@
   function allBriefs() { const out = []; const l = LIFE.brief; if (l) out.push(l); for (const id of LIFE.archiveIds) { const b = LIFE.archived(id); if (b && (!l || b.id !== l.id)) out.push(b); } return out; }
   window.BRIEF_DAY = function (key) {
     const hits = allBriefs().filter(b => b && b.for === key && b.dayType).sort((a, b) => String(b.generatedAt).localeCompare(String(a.generatedAt)));
-    if (!hits.length) return null;
-    const d = hits[0].dayType;
+    let d = hits.length ? hits[0].dayType : null;
+    if (!d) { // no brief for that day yet: use the 14-day look-ahead from the newest brief that covers it
+      const ahead = allBriefs().filter(b => b && b.days && b.days[key]).sort((a, b) => String(b.generatedAt).localeCompare(String(a.generatedAt)));
+      if (ahead.length) d = ahead[0].days[key];
+    }
+    if (!d) return null;
     return { routine: d.routine || null, leaveBy: d.leaveBy || null, school: d.school !== false, label: d.label || '', hairWash: typeof d.hairWash === 'boolean' ? d.hairWash : undefined };
   };
 

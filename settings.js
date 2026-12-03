@@ -1,8 +1,10 @@
 /* Kairos — main Settings: app version + what's new, update check, sync status, export / import everything. */
-const KAIROS_VERSION = '3.7.0'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
+const KAIROS_VERSION = '3.7.1'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
 const KAIROS_NEW = {
-  version: '3.7.0', date: 'Dec 3, 2026',
+  version: '3.7.1', date: 'Dec 3, 2026',
   items: [
+    'Plans are one-time only. A morning plan changes just that one morning, and a night plan (Start at / Finish by) just that one night. If you don\u2019t touch Plan, you get your usual times: it says "Usual time \u00b7 nothing planned". Tapping a tab on its own changes nothing.',
+    'Late starts switch automatically: every brief now carries the next 14 days from your calendar, so Kairos knows a late start is coming (usual leave 10:40) before that day\u2019s brief even arrives. A plan you made still counts if the day turns out to be a late start.',
     'Plan, redone: every routine now opens on one Plan control. Mornings: pick Leave by, Get there by or Start at, then set one big time with \u22125 / +5 (or tap the time to type it). Underneath you always see all three: start, leave and when you\u2019ll get there. It only changes that day; Reset to usual puts it back.',
     'Night: the same Plan with Start at or Finish by (or no plan, start whenever). Below it, Plan tomorrow morning sits right on the Night screen with the alarm time.',
     'The Brief has a smaller Plan card too: Plan tomorrow morning on the evening brief, Plan this morning on the morning brief. Changes show up everywhere at once.',

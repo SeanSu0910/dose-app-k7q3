@@ -54,6 +54,7 @@ function defaults(){return {steps:{night:mk(NIGHT,'n'),morning:mk(MORNING,'m')},
 function okSteps(a){return Array.isArray(a)&&a.length&&a.every(s=>s&&typeof s.name==='string'&&typeof s.target==='number')}
 function dkey(t){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function pruneOv(o){const out={};if(o&&typeof o==='object'){const y=dkey(Date.now()-86400000);for(const k in o){if(k.slice(0,10)>=y&&typeof o[k]==='string')out[k]=o[k]}}return out}
+function pruneNP(o){const out={};if(o&&typeof o==='object'){const y=dkey(Date.now()-86400000);for(const k in o){const p=o[k];if(k>=y&&p&&(p.mode==='by'||p.mode==='start')&&/^\d\d:\d\d$/.test(p.t||''))out[k]=p}}return out}
 function addCues(st){for(const f of ['night','morning'])st[f].forEach(x=>{const c=CUES[f+'|'+x.name];if(typeof x.start!=='string')x.start=c?c[0]:'';if(typeof x.end!=='string')x.end=c?c[1]:''});return st}
 function normalize(raw){
   const d=defaults(), s=raw?clone(raw):{};
@@ -68,6 +69,8 @@ function normalize(raw){
     freeWeekends:s.freeWeekends!==false,
     overrides:pruneOv(s.overrides),
     starts:pruneOv(s.starts),
+    planModes:pruneOv(s.planModes),
+    nightPlans:pruneNP(s.nightPlans),
     hairWashShower:typeof s.hairWashShower==='number'?s.hairWashShower:null,
     timeMode:['arrive','start'].includes(s.timeMode)?s.timeMode:'leave',
     nightMode:['by','start'].includes(s.nightMode)?s.nightMode:'any',
@@ -146,14 +149,18 @@ function needFor(r){
   if(famL.length>=3)return {need:pct(famL,.75),basis:`From your ${famL.length} timed school mornings, planning for a slower-than-usual one.`};
   return {need:reqMs(r)+180000,basis:'Step pars plus 3 min of buffer. Gets smarter after 3 runs.'};
 }
-function leaveFor(r,base){const k=dkey(base)+'|'+r,o=settings.overrides[k];if(o)return o;const st=settings.starts[k];if(st&&R[r].dl)return hhmm(Math.ceil((atTime(base,st)+needFor(r).need)/60000)*60000);const b=briefDay(base);if(b&&b.leaveBy&&b.routine===r)return b.leaveBy;return settings.leave[r]}
-function setLeave(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;delete settings.starts[k];if(v===settings.leave[r])delete settings.overrides[k];else settings.overrides[k]=v;persistSettings(true);refresh()}
-function setStart(r,base,v){if(!v||!R[r])return;const k=dkey(base)+'|'+r;delete settings.overrides[k];const usual=Math.floor((atTime(base,settings.leave[r])-needFor(r).need)/60000)*60000;if(v===hhmm(usual))delete settings.starts[k];else settings.starts[k]=v;persistSettings(true);refresh()}
-function resetDay(r,base){const k=dkey(base)+'|'+r;delete settings.overrides[k];delete settings.starts[k];persistSettings(true);refresh()}
+function planKey(r,base){const k=dkey(base)+'|'+r;if(settings.overrides[k]||settings.starts[k])return k;const alt=r==='late'?'morning':r==='morning'?'late':null;if(alt){const k2=dkey(base)+'|'+alt;if(settings.overrides[k2]||settings.starts[k2])return k2}return k}
+function leaveFor(r,base){const k=planKey(r,base),o=settings.overrides[k];if(o)return o;const st=settings.starts[k];if(st&&R[r].dl)return hhmm(Math.ceil((atTime(base,st)+needFor(r).need)/60000)*60000);const b=briefDay(base);if(b&&b.leaveBy&&b.routine===r)return b.leaveBy;return settings.leave[r]}
+function setLeave(r,base,v,mode){if(!v||!R[r])return;const k=planKey(r,base);delete settings.starts[k];if(v===settings.leave[r]){delete settings.overrides[k];delete settings.planModes[k]}else{settings.overrides[k]=v;settings.planModes[k]=mode||'leave'}persistSettings(true);refresh()}
+function setStart(r,base,v){if(!v||!R[r])return;const k=planKey(r,base);delete settings.overrides[k];settings.planModes[k]='start';const usual=Math.floor((atTime(base,settings.leave[r])-needFor(r).need)/60000)*60000;if(v===hhmm(usual)){delete settings.starts[k];delete settings.planModes[k]}else settings.starts[k]=v;persistSettings(true);refresh()}
+function resetDay(r,base){const k=planKey(r,base);delete settings.overrides[k];delete settings.starts[k];delete settings.planModes[k];persistSettings(true);refresh()}
 function startByFor(r,base,lv){const L=atTime(base,lv||leaveFor(r,base));const n=needFor(r);return {L,need:n.need,basis:n.basis,at:Math.floor((L-n.need)/60000)*60000}}
 /* night "done by": the time belongs to tonight (an after-midnight time means tomorrow's early hours) */
-function nightTarget(t){return nightAt(settings.nightBy,t)}
-function nightStartT(t){return nightAt(settings.nightStart||hhmm(nightTarget(t)-typicalFor('night').ms),t)}
+const nKey=t=>dkey(nightBase(t||now()));
+function nPlan(t){return settings.nightPlans[nKey(t)]||null}           // one night only; no plan = start whenever
+const nMode=t=>{const p=nPlan(t);return p?p.mode:'any'};
+function nightTarget(t){const p=nPlan(t);return nightAt(p&&p.mode==='by'?p.t:settings.nightBy,t)}
+function nightStartT(t){const p=nPlan(t);return p&&p.mode==='start'?nightAt(p.t,t):Math.floor((nightTarget(t)-typicalFor('night').ms)/60000)*60000}
 function nightAt(v,t){
   t=t||now();const d=new Date(t),h=d.getHours(),[th]=String(v).split(':').map(Number);
   let T=atTime(t,v);
@@ -326,13 +333,13 @@ function doorSVG(list,r){
 function liveLine(){
   const el=document.getElementById('live');if(!el)return;
   const r=sel, t=now();
-  if(r==='night'&&settings.nightMode==='start'){
+  if(r==='night'&&nMode(t)==='start'){
     const S=nightStartT(t), d=S-t;
     if(d>=60000){el.className='count good';el.textContent=`Start in ${mins(d)}`}
     else if(d>-60000){el.className='count good';el.textContent='Start now, right on time'}
     else{el.className='count bad';el.textContent=`${mins(-d)} past your start time`}
     return}
-  if(r==='night'&&settings.nightMode==='by'){
+  if(r==='night'&&nMode(t)==='by'){
     const ty=typicalFor(r), T=nightTarget(t), slack=T-ty.ms-t;
     if(slack>=60000){el.className='count good';el.innerHTML=`Start by <b class="mono">${clock(Math.floor((T-ty.ms)/60000)*60000)}</b>`}
     else if(slack>-60000){el.className='count good';el.textContent='Start now, right on time'}
@@ -367,17 +374,20 @@ function weekHTML(){
    mornings: Leave by / Get there by / Start at — for that one day (Reset goes back to usual)
    night:    Start at / Finish by — or no plan (start whenever)
    Used on the Routine screen and, compact, on the Brief (RC.plan). */
+const planView={};   // tab picked on an unplanned day (this session only)
 const PLAN_M=[['leave','Leave by'],['arrive','Get there by'],['start','Start at']], PLAN_N=[['start','Start at'],['by','Finish by']];
 function planState(r,base){
   base=base||now();
   if(fam(r)==='night'){
-    const m=settings.nightMode, ty=typicalFor('night').ms;
+    const m=nMode(), ty=typicalFor('night').ms;
     if(m==='by'){const T=nightTarget(),S=Math.floor((T-ty)/60000)*60000;return {night:true,mode:m,val:T,S,E:T,ty,planned:true}}
     if(m==='start'){const S=nightStartT();return {night:true,mode:m,val:S,S,E:S+ty,ty,planned:true}}
     return {night:true,mode:'any',val:null,ty,planned:false};
   }
-  const k=dkey(base)+'|'+r, L=atTime(base,leaveFor(r,base)), need=needFor(r).need, S=Math.floor((L-need)/60000)*60000, W=settings.walk*60000, mode=settings.timeMode;
-  return {night:false,mode,L,S,A:L+W,W,val:mode==='arrive'?L+W:mode==='start'?S:L,planned:!!(settings.overrides[k]||settings.starts[k]),hasOv:!!settings.overrides[k]};
+  const k=planKey(r,base), planned=!!(settings.overrides[k]||settings.starts[k]), L=atTime(base,leaveFor(r,base)), need=needFor(r).need, S=Math.floor((L-need)/60000)*60000, W=settings.walk*60000;
+  // the tab shows how that day was planned; an unplanned day opens on Leave by at your usual time (tapping a tab alone changes nothing)
+  const mode=planned?(settings.planModes[k]||(settings.starts[k]?'start':'leave')):(planView[dkey(base)]||'leave');
+  return {night:false,mode,L,S,A:L+W,W,val:mode==='arrive'?L+W:mode==='start'?S:L,planned};
 }
 function planHTML(r,base,compact){
   base=base||now();const st=planState(r,base), d='data-r="'+r+'" data-b="'+base+'"';
@@ -395,16 +405,17 @@ function planHTML(r,base,compact){
       ?`<span class="${st.mode==='start'?'on':''}"><small>Start</small><b>${t12(st.S)}</b></span><span class="${st.mode==='by'?'on':''}"><small>Done${st.mode==='start'?' about':''}</small><b>${t12(st.E)}</b></span>`
       :`<span class="${st.mode==='start'?'on':''}"><small>Start</small><b>${t12(st.S)}</b></span><span class="${st.mode==='leave'?'on':''}"><small>Leave</small><b>${t12(st.L)}</b></span><span class="${st.mode==='arrive'?'on':''}"><small>There</small><b>${t12(st.A)}</b></span>`;
   }
-  const foot=st.planned?(st.night?`<button class="linkbtn" data-pact="reset" ${d}>Clear plan</button>`
-      :`<small>${sameDay(base,now())?'Today':esc(new Date(base).toLocaleDateString([], {weekday:'long'}))} only</small><button class="linkbtn" data-pact="reset" ${d}>Reset to usual</button>${st.hasOv?`<button class="linkbtn" data-pact="usual" ${d}>Make usual</button>`:''}`)
-    :(st.night?'':`<small>Your usual</small>`);
+  const dayW=sameDay(base,now())?'today':esc(new Date(base).toLocaleDateString([], {weekday:'long'}));
+  const foot=st.planned
+    ?`<small class="pon">Planned for ${st.night?'tonight':dayW} only</small><button class="linkbtn" data-pact="reset" ${d}>${st.night?'Clear':'Back to usual'}</button>`
+    :(st.night?'':`<small class="pusual">Usual time · nothing planned</small>`);
   return `<div class="kplan${compact?' compact':''}${st.night?' night':''}"><div class="pseg" role="group" aria-label="Plan by">${tabs}</div>${big}<div class="psum">${sum}</div>${foot?`<div class="pfoot">${foot}</div>`:''}</div>`;
 }
 function planSet(r,base,mode,v){ // v = 'HH:MM' for the time shown in the current mode
-  if(fam(r)==='night'){if(settings.nightMode==='by')settings.nightBy=v;else settings.nightStart=v;persistSettings(true);refresh();return planDone()}
+  if(fam(r)==='night'){const m=nMode()==='any'?mode:nMode();settings.nightPlans[nKey()]={mode:m,t:v};if(m==='by')settings.nightBy=v;persistSettings(true);refresh();return planDone()}
   if(mode==='start')setStart(r,base,v);
-  else if(mode==='arrive')setLeave(r,base,hhmm(atTime(base,v)-settings.walk*60000));
-  else setLeave(r,base,v);
+  else if(mode==='arrive')setLeave(r,base,hhmm(atTime(base,v)-settings.walk*60000),'arrive');
+  else setLeave(r,base,v,'leave');
   planDone();
 }
 function planDone(){try{document.dispatchEvent(new CustomEvent('kairos:plan'))}catch(e){}}
@@ -412,19 +423,25 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-pact]');if(!b)return;
   const r=b.dataset.r, base=Number(b.dataset.b)||now(), a=b.dataset.pact;if(!R[r])return;
   if(a==='mode'){
-    if(fam(r)==='night'){const v=b.dataset.v;if(v==='start'&&!settings.nightStart)settings.nightStart=hhmm(Math.round((nightTarget()-typicalFor('night').ms)/300000)*300000);settings.nightMode=v}
-    else settings.timeMode=b.dataset.v;
-    persistSettings(true);refresh();planDone();
+    const v=b.dataset.v;
+    if(fam(r)==='night'){ // picking Start at / Finish by sets tonight's plan (tonight only)
+      const p=nPlan(), cur=p?(p.mode==='by'?nightTarget():nightStartT()):null, ty=typicalFor('night').ms;
+      const t=v==='by'?(cur!=null&&p.mode==='start'?cur+ty:nightAt(settings.nightBy)):(cur!=null&&p.mode==='by'?cur-ty:nightAt(settings.nightBy)-ty);
+      settings.nightPlans[nKey()]={mode:v,t:hhmm(Math.round(t/300000)*300000)};persistSettings(true);
+    }else{ // just changes how the time is shown; a planned day keeps its plan, an unplanned day stays usual
+      const k=planKey(r,base);if(settings.overrides[k]||settings.starts[k]){if(v==='start'&&!settings.starts[k])setStart(r,base,hhmm(planState(r,base).S));else if(v!=='start'&&settings.starts[k])setLeave(r,base,leaveFor(r,base),v);else{settings.planModes[k]=v;persistSettings(true)}}
+      else planView[dkey(base)]=v;
+    }
+    refresh();planDone();
   }else if(a==='step'){const st=planState(r,base);if(st.val!=null)planSet(r,base,st.mode,hhmm(st.val+Number(b.dataset.v)*60000))}
-  else if(a==='reset'){if(fam(r)==='night'){settings.nightMode='any';persistSettings(true);refresh();planDone()}else{resetDay(r,base);planDone()}}
-  else if(a==='usual'){settings.leave[r]=leaveFor(r,base);delete settings.overrides[dkey(base)+'|'+r];persistSettings(true);refresh();planDone()}
+  else if(a==='reset'){if(fam(r)==='night'){delete settings.nightPlans[nKey()];persistSettings(true);refresh();planDone()}else{resetDay(r,base);delete planView[dkey(base)];planDone()}}
 });
 // desktop browsers don't open a hidden time input on click; ask for the picker explicitly
 document.addEventListener('click',ev=>{const i=ev.target.closest&&ev.target.closest('.pbig input');if(i&&i.showPicker&&!('ontouchstart' in window)){try{i.showPicker()}catch(e){}}});
 document.addEventListener('change',ev=>{
   const el=ev.target;if(!el.dataset||!el.dataset.pin||!el.value)return;
   const r=el.dataset.r, base=Number(el.dataset.b)||now();if(!R[r])return;
-  planSet(r,base,fam(r)==='night'?settings.nightMode:settings.timeMode,el.value);
+  planSet(r,base,fam(r)==='night'?nMode():planState(r,base).mode,el.value);
 });
 function heroHTML(r){
   if(R[r].dl){
@@ -691,7 +708,7 @@ function startRun(){
   G=game();
   const f=fam(sel), pb={};
   steps.forEach(s=>{const p=G.pb[f+'|'+s.name];if(p)pb[s.name]=p.v});
-  active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,doneBy:sel==='night'&&settings.nightMode==='by'?nightTarget():sel==='night'&&settings.nightMode==='start'?nightStartT()+typicalFor('night').ms:null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
+  active={routine:sel,startedAt:now(),idx:0,phase:'step',phaseStart:now(),gapBefore:0,records:[],goldIdx:[],pb,trackGaps:settings.trackGaps,leaveBy:R[sel].dl?leaveFor(sel,now()):null,doneBy:sel==='night'&&nMode()==='by'?nightTarget():sel==='night'&&nMode()==='start'?nightStartT()+typicalFor('night').ms:null,steps:steps.map(s=>({name:s.name,target:s.target,optional:!!s.optional,start:s.start||'',end:s.end||''}))};
   if(fam(sel)==='night'&&isHairWash(now())){active.hairWash=true;active.dryCue=true;active.steps.forEach((s,i)=>{const src=steps[i];if(/shower/i.test(s.name))s.target=hairShowerPar();if(src.washStart)s.start=src.washStart;if(src.washEnd)s.end=src.washEnd})}
   saveActive();view='run';confirmQuit=false;editing=false;lock();render();
 }
