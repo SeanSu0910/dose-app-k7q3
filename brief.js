@@ -165,7 +165,7 @@
         const when = ro.date ? new Date(ro.date) : null;
         stock = `<div class="b-item ${ro.days != null && ro.days < 10 ? 'tone-warn' : ''}"><span class="ic">${ICO.bolt}</span><div><b>${ro.left} pills left</b><p>${when ? `At your pace they run out around <span style="color:var(--text);font-weight:700">${MONS[when.getMonth()]} ${when.getDate()}</span>.${ro.days < 10 ? ' Reorder this week.' : ''}` : 'Not enough recent data for a run-out date yet.'}</p></div></div>`;
       }
-      return `<div class="b-card"><div class="b-t"><h2>${ICO.cup}Caffeine</h2><button class="b-btn sm" data-b="go-caffeine">Open</button></div>
+      return `<div class="b-card" style="--c:var(--peach)"><div class="b-t"><h2>${ICO.cup}Caffeine</h2><button class="b-btn sm" data-b="go-caffeine">Open</button></div>
         <div class="tl"><span class="tm">Yest.</span><span><b class="num">${Math.round(yv)} mg</b> <span class="s">of your ${lim} mg limit</span></span>
         <span class="tm">Today</span><span><b class="num">${Math.round(tv)} mg</b> <span class="s">so far</span></span></div>${stock}</div>`;
     } catch (e) { return ''; }
@@ -289,7 +289,7 @@
         else alarm = '<p class="b-leak">No school tomorrow, so no alarm needed.</p>';
         return doneHTML(nd, alarm + (dt.school !== false && dt.leaveBy ? planBox(r, base) : ''));
       }
-      if (dt.school === false || !dt.leaveBy) return `<div class="b-card"><div class="b-t"><h2>${ICO.clock}Tomorrow morning</h2></div><p class="b-muted">No school tomorrow, so no alarm needed. Your routine opens to No rush.</p><button class="b-btn vio block" data-b="night">${ICO.play}Start night routine</button></div>`;
+      if (dt.school === false || !dt.leaveBy) return `<div class="b-card" style="--c:var(--lavender)"><div class="b-t"><h2>${ICO.clock}Tomorrow morning</h2></div><p class="b-muted">No school tomorrow, so no alarm needed. Your routine opens to No rush.</p><button class="b-btn vio block" data-b="night">${ICO.play}Start night routine</button></div>`;
       const sb = RC.startBy(r, base);
       if (!sb) return '';
       return `<div class="b-card hl"><div class="b-hero"><div><div class="k">Alarm for</div><div class="big num">${E(clockOf(sb.at - 5 * 60e3))}</div></div>
@@ -316,11 +316,11 @@
   }
   function headsHTML(b) {
     const h = b.headsUp || []; if (!h.length) return '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.alert}Heads up</h2></div><div class="b-list">${h.map(x => `<div class="b-item tone-${E(x.tone || 'info')}"><span class="ic">${TONE_IC[x.tone] || ICO.info}</span><div><b>${E(x.title)}</b>${x.body ? `<p>${E(x.body)}</p>` : ''}</div></div>`).join('')}</div></div>`;
+    return `<div class="b-card" style="--c:var(--yellow)"><div class="b-t"><h2>${ICO.alert}Heads up</h2></div><div class="b-list">${h.map(x => `<div class="b-item tone-${E(x.tone || 'info')}"><span class="ic">${TONE_IC[x.tone] || ICO.info}</span><div><b>${E(x.title)}</b>${x.body ? `<p>${E(x.body)}</p>` : ''}</div></div>`).join('')}</div></div>`;
   }
   function checkinsHTML(b) {
     const c = b.checkins || []; if (!c.length) return '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.check}Check-ins</h2><span class="side">Did you do these?</span></div><div class="b-list">${c.map(x => {
+    return `<div class="b-card" style="--c:var(--green)"><div class="b-t"><h2>${ICO.check}Check-ins</h2><span class="side">Did you do these?</span></div><div class="b-list">${c.map(x => {
       const id = 'ci-' + x.id, a = LIFE.answer(id), v = a && a.value;
       const showNote = open[id] === true;
       return `<div class="ci"><div><b>${E(x.title)}</b>${x.detail ? `<p>${E(x.detail)}</p>` : ''}</div>
@@ -335,7 +335,7 @@
   function weatherHTML(b) {
     const w = b.weather; if (!w) return '';
     const days = (w.days || []).slice(0, 7);
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.sun}Weather</h2><span class="side">${E(w.place || 'North York')}</span></div>
+    return `<div class="b-card" style="--c:var(--sky)"><div class="b-t"><h2>${ICO.sun}Weather</h2><span class="side">${E(w.place || 'North York')}</span></div>
       <div class="wx-now"><div><div class="t num">${E(w.hi ?? w.now)}°</div><div class="c">Low ${E(w.lo)}° · ${E(w.cond || '')}</div></div>
       ${w.precip != null ? `<span class="b-pill ${w.precip >= 50 ? 'warn' : ''}">${w.precip >= 50 ? 'Rain likely' : 'Dry'} · ${E(w.precip)}%</span>` : ''}</div>
       ${days.length ? `<div class="wx-days">${days.map((d, i) => `<div class="wx-d ${i === 0 ? 'today' : ''} ${d.precip >= 40 ? (d.type === 'snow' ? 'snow' : 'rain') : ''}"><div class="dn">${E(d.d)}</div><div class="hi">${E(d.hi)}°</div><div class="lo">${d.precip >= 40 ? (d.type === 'snow' ? 'snow' : E(d.precip) + '%') : E(d.lo) + '°'}</div></div>`).join('')}</div>` : ''}
@@ -345,7 +345,7 @@
     const os = (b.outfits || []).filter(o => o && o.layers && o.layers.length); if (!os.length) return '';
     let i = Number(LIFE.pref('outfit:' + b.id) || 0); if (!(i >= 0 && i < os.length)) i = 0;
     const o = os[i];
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.shirt}${b.kind === 'evening' ? 'Wear tomorrow' : 'Wear today'}</h2><span class="side">${i + 1} of ${os.length}</span></div>
+    return `<div class="b-card" style="--c:var(--pink)"><div class="b-t"><h2>${ICO.shirt}${b.kind === 'evening' ? 'Wear tomorrow' : 'Wear today'}</h2><span class="side">${i + 1} of ${os.length}</span></div>
       <div class="of-art">${outfitSVG(o)}</div>
       <div class="of-pieces">${o.layers.map(p => `<span><i style="background:${col(p.color)}"></i>${E([p.color, p.piece].filter(Boolean).join(' '))}</span>`).join('')}</div>
       ${o.why ? `<p class="b-muted">${E(o.why)}</p>` : ''}
@@ -357,19 +357,19 @@
     const items = (br.base || BASE).map(l => ({ label: l })).concat((br.extra || []).map(x => typeof x === 'string' ? { label: x } : x));
     const ticks = LIFE.bringFor(b.for), n = items.filter(x => ticks[x.label]).length;
     const eve = b.kind === 'evening';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.bag}${eve ? 'Bring tomorrow' : 'Bring'}</h2><span class="side num" style="color:${!eve && n === items.length ? 'var(--green)' : ''}">${eve ? 'Pack in the morning' : `${n}/${items.length} packed`}</span></div>
+    return `<div class="b-card" style="--c:var(--teal)"><div class="b-t"><h2>${ICO.bag}${eve ? 'Bring tomorrow' : 'Bring'}</h2><span class="side num" style="color:${!eve && n === items.length ? 'var(--green)' : ''}">${eve ? 'Pack in the morning' : `${n}/${items.length} packed`}</span></div>
       <div class="br-grid">${items.map(x => eve
         ? `<div class="br view"><span class="bx dot"></span><span>${E(x.label)}${x.why ? `<small>${E(x.why)}</small>` : ''}</span></div>`
         : `<button class="br ${ticks[x.label] ? 'on' : ''}" data-b="bring" data-l="${E(x.label)}"><span class="bx">${ICO.check}</span><span>${E(x.label)}${x.why ? `<small>${E(x.why)}</small>` : ''}</span></button>`).join('')}</div></div>`;
   }
   function todayHTML(b) {
     const t = b.today || []; if (!t.length) return '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.clock}${b.kind === 'evening' ? 'Tomorrow' : 'Today'}</h2></div>
+    return `<div class="b-card" style="--c:var(--blue)"><div class="b-t"><h2>${ICO.clock}${b.kind === 'evening' ? 'Tomorrow' : 'Today'}</h2></div>
       <div class="tl">${t.map(x => `<span class="tm">${E(x.time || '')}</span><span><b class="${x.tone ? 'tone-' + E(x.tone) : ''}">${E(x.title)}</b>${x.sub ? ` <span class="s">· ${E(x.sub)}</span>` : ''}</span>`).join('')}</div></div>`;
   }
   function tonightHTML(b) {
     const t = b.tonight || []; if (!t.length) return '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.check}Do tonight</h2></div><div class="b-list">${t.map(x => `<div class="b-item tone-${E(x.tone || 'info')}"><span class="ic">${TONE_IC[x.tone] || ICO.info}</span><div><b>${E(x.title)}</b>${x.body ? `<p>${E(x.body)}</p>` : ''}</div></div>`).join('')}</div></div>`;
+    return `<div class="b-card" style="--c:var(--mauve)"><div class="b-t"><h2>${ICO.check}Do tonight</h2></div><div class="b-list">${t.map(x => `<div class="b-item tone-${E(x.tone || 'info')}"><span class="ic">${TONE_IC[x.tone] || ICO.info}</span><div><b>${E(x.title)}</b>${x.body ? `<p>${E(x.body)}</p>` : ''}</div></div>`).join('')}</div></div>`;
   }
   function undoBtn(undoId) {
     if (!undoId) return '';
@@ -381,13 +381,13 @@
     const ib = b.inbox; if (!ib) return '';
     const sec = (cls, title, list) => list && list.length ? `<div class="ib-h ${cls}">${title}</div><div class="ib">${list.map(x => `<div>${x.url ? `<a href="${E(x.url)}" target="_blank" rel="noopener">` : ''}<b>${E(x.title)}</b>${x.body ? ` · <span style="color:var(--sub0)">${E(x.body)}</span>` : ''}${x.url ? '</a>' : ''}</div>`).join('')}</div>` : '';
     const cleaned = ib.cleaned && ib.cleaned.length ? `<div class="ib-h done">What I cleaned up</div><div class="ib">${ib.cleaned.map(x => `<div class="row ${LIFE.answer('un-' + x.undoId) ? '' : ''}"><span>${E(x.text)}</span>${undoBtn(x.undoId)}</div>`).join('')}</div>` : '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.mail}Inbox</h2><span class="side">${E(ib.summary || '')}</span></div>
+    return `<div class="b-card" style="--c:var(--sapphire)"><div class="b-t"><h2>${ICO.mail}Inbox</h2><span class="side">${E(ib.summary || '')}</span></div>
       ${sec('todo', 'To do', ib.todo)}${sec('know', 'Good to know', ib.know)}${cleaned}
       ${!(ib.todo || []).length && !(ib.know || []).length && !(ib.cleaned || []).length ? '<p class="b-muted">Nothing new that matters.</p>' : ''}</div>`;
   }
   function changesHTML(b) {
     const c = b.changes || []; if (!c.length) return '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.cal}Changes I made</h2></div><div class="ib">${c.map(x => `<div class="row"><span>${E(x.text)}</span>${undoBtn(x.undoId)}</div>`).join('')}</div></div>`;
+    return `<div class="b-card" style="--c:var(--flamingo)"><div class="b-t"><h2>${ICO.cal}Changes I made</h2></div><div class="ib">${c.map(x => `<div class="row"><span>${E(x.text)}</span>${undoBtn(x.undoId)}</div>`).join('')}</div></div>`;
   }
   function next14HTML(b) {
     const n = b.next14 || [], t = b.tentative || [];
@@ -399,13 +399,13 @@
         ${open[id] === true ? `<div class="ci-note"><input class="b-input" data-draft="${E(id)}" placeholder="Move to when? e.g. Wed 7pm" value="${E(drafts[id] ?? (a && a.note) ?? '')}"><button class="b-btn sm pri" data-b="pl-send" data-id="${E(id)}" data-ref="${E(x.id)}">Send</button></div>` : ''}
         ${open[id] === true ? '' : sentNote(a)}${stateLine(a)}</div>`;
     }).join('');
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.grid}Next 14 days</h2></div>
+    return `<div class="b-card" style="--c:var(--lavender)"><div class="b-t"><h2>${ICO.grid}Next 14 days</h2></div>
       ${n.length ? `<div class="n14">${n.map(d => `<div class="d"><span class="dl">${E(d.label)}</span><div>${(d.items || []).map(i => `<div class="it ${i.tone ? 'tone-' + E(i.tone) : ''}">${E(i.title)}</div>`).join('')}</div></div>`).join('')}</div>` : ''}
       ${t.length ? `<div class="ib-h know" style="color:var(--mauve)">Tentative · tap to change</div><div class="b-list">${plans}</div>` : ''}</div>`;
   }
   function uniHTML(b) {
     const u = b.uni; if (!u || !(u.countdowns || []).length) return '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.cap}Uni watch</h2></div>
+    return `<div class="b-card" style="--c:var(--maroon)"><div class="b-t"><h2>${ICO.cap}Uni watch</h2></div>
       <div class="uni">${u.countdowns.map(c => `<div class="tone-${E(c.tone || 'info')}"><div class="n num">${E(c.days)}d</div><div class="l">${keepTail(c.label)}</div></div>`).join('')}</div>
       ${u.note ? `<p class="b-muted">${E(u.note)}</p>` : ''}</div>`;
   }
@@ -413,7 +413,7 @@
     const t = b.testPrep || []; if (!t.length) return '';
     return t.map(x => {
       const id = 'tp-' + x.id, a = LIFE.answer(id);
-      return `<div class="b-card"><div class="b-t"><h2>${ICO.book}Test prep</h2><span class="side">${E(x.dateLabel || x.date || '')}</span></div>
+      return `<div class="b-card" style="--c:var(--red)"><div class="b-t"><h2>${ICO.book}Test prep</h2><span class="side">${E(x.dateLabel || x.date || '')}</span></div>
         <div><b style="font-size:16px">${E(x.course)} · ${E(x.assessment)}</b>${x.scope ? `<p class="b-muted" style="margin-top:4px">Scope from your calendar: ${E(x.scope)}</p>` : ''}</div>
         <textarea class="b-input" data-draft="${E(id)}" placeholder="Anything to add? e.g. also make an identities-only sheet, skip 4.3">${E(drafts[id] ?? (a && a.note) ?? '')}</textarea>
         <button class="b-btn pri block" data-b="tp" data-id="${E(id)}" data-ref="${E(x.id)}">${ICO.play}Start test prep</button>
@@ -423,7 +423,7 @@
   }
   function aheadHTML(b) {
     const g = b.getAhead; if (!g || !g.body) return '';
-    return `<div class="b-card"><div class="b-t"><h2>${ICO.bolt}Get ahead</h2></div>${g.title ? `<b style="font-size:15.5px">${E(g.title)}</b>` : ''}<p class="b-muted">${E(g.body)}</p></div>`;
+    return `<div class="b-card" style="--c:var(--peach)"><div class="b-t"><h2>${ICO.bolt}Get ahead</h2></div>${g.title ? `<b style="font-size:15.5px">${E(g.title)}</b>` : ''}<p class="b-muted">${E(g.body)}</p></div>`;
   }
   function histHTML() {
     const ids = LIFE.archiveIds; if (ids.length < 2) return '';

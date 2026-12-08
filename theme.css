@@ -8,22 +8,22 @@
 @font-face{font-family:"Nunito";src:url(nunito-latin-800-normal.woff2) format("woff2");font-weight:800;font-display:swap}
 
 :root{
-  /* surfaces (dark → light) */
-  --crust:#13141c; --mantle:#191a26; --base:#1f2230; --s0:#2a2839; --s1:#3a3550; --s2:#504868;
+  /* Catppuccin Mocha — surfaces (dark → light) */
+  --crust:#11111b; --mantle:#181825; --base:#1e1e2e; --s0:#313244; --s1:#45475a; --s2:#585b70;
   /* text (light → dim) */
-  --text:#eeedf4; --sub1:#d0cedb; --sub0:#b8b5c6; --ov2:#a6a2b8; --ov1:#908ca6; --ov0:#6f6a86;
+  --text:#cdd6f4; --sub1:#bac2de; --sub0:#a6adc8; --ov2:#9399b2; --ov1:#7f849c; --ov0:#6c7086;
   /* brand */
-  --violet:#4b3973; --violet-hi:#5d4890; --plum:#322d42; --silver:#c2c2c2;
-  --mauve:#b7a2c9; --lavender:#cbbcdd; --pink:#d9a7c7; --rosewater:#ead6d6; --flamingo:#e3c4c4;
-  /* status + accents */
-  --red:#e88d9c; --maroon:#d99aa5; --peach:#e8ad84; --yellow:#e8cf8f; --green:#9fd2a8;
-  --teal:#8fcfc4; --sky:#92c9e0; --sapphire:#7fb6dc; --blue:#93aee8;
+  --violet:#5b4a8a; --violet-hi:#6d5aa3; --plum:#2b2a3d; --silver:#bac2de;
+  --mauve:#cba6f7; --lavender:#b4befe; --pink:#f5c2e7; --rosewater:#f5e0dc; --flamingo:#f2cdcd;
+  /* the rainbow */
+  --red:#f38ba8; --maroon:#eba0ac; --peach:#fab387; --yellow:#f9e2af; --green:#a6e3a1;
+  --teal:#94e2d5; --sky:#89dceb; --sapphire:#74c7ec; --blue:#89b4fa;
 
   /* semantic aliases (Dose JS + CSS use these) */
   --bg:var(--base); --bg2:var(--mantle); --card:var(--s0); --card2:#242233;
   --line:rgba(236,235,243,.07); --line2:rgba(236,235,243,.13);
   --ink:var(--text); --ink2:var(--sub1); --mute:var(--sub0); --faint:var(--ov0);
-  --acc:var(--mauve); --acc2:var(--pink); --acc-dim:rgba(183,162,201,.16); --acc-ink:var(--crust);
+  --acc:var(--mauve); --acc2:var(--pink); --acc-dim:rgba(203,166,247,.16); --acc-ink:var(--crust);
   --warn:var(--red); --warn-dim:rgba(232,141,156,.15); --good:var(--green); --info:var(--blue);
   --drinks:var(--peach);
   --font:"Nunito",ui-rounded,"SF Pro Rounded",system-ui,sans-serif; --serif:var(--font); --mono:var(--font);
@@ -440,3 +440,55 @@ body.mini-on .toast{bottom:calc(max(8px,calc(var(--sab) - 20px)) + 150px)}
 :is(#rv,#brief) .kplan .psum b{font:800 14.5px/1.1 var(--font);color:var(--sub1)}
 :is(#rv,#brief) .kplan .pfoot small.pon{color:var(--peach)}
 :is(#rv,#brief) .kplan .pfoot small.pusual{color:var(--ov1)}
+
+
+/* ============ v3.8 · Catppuccin Mocha rainbow ============
+   Every card, tab and picker gets its own Mocha colour instead of one shade of purple. */
+body::before{background:radial-gradient(60vmax 45vmax at 110% -12%,rgba(203,166,247,.16),transparent 62%),
+  radial-gradient(50vmax 40vmax at -20% 30%,rgba(137,180,250,.10),transparent 60%),
+  radial-gradient(45vmax 35vmax at 60% 115%,rgba(245,194,231,.08),transparent 60%) !important}
+.shell-top{background:rgba(30,30,46,.94)}
+.mnav{background:rgba(24,24,37,.92)}
+.mnav button[data-sec="brief"]{--c:var(--blue)} .mnav button[data-sec="routine"]{--c:var(--mauve)} .mnav button[data-sec="caffeine"]{--c:var(--peach)}
+.mnav button.on{background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c)}
+.mnav button.on span{color:var(--text)}
+
+/* brief cards: each one tinted with its own colour (--c) */
+.b-card{--c:var(--mauve);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,var(--s0)),var(--s0) 70%);
+  border-color:color-mix(in srgb,var(--c) 24%,transparent)}
+.b-t h2{color:var(--c)}
+.b-t h2 svg{stroke:var(--c);box-sizing:content-box;padding:5px;border-radius:9px;background:color-mix(in srgb,var(--c) 16%,transparent)}
+.b-card.hl{background:linear-gradient(150deg,color-mix(in srgb,var(--mauve) 30%,var(--s0)),color-mix(in srgb,var(--blue) 16%,var(--s0)) 50%,color-mix(in srgb,var(--pink) 10%,var(--s0)));
+  border-color:color-mix(in srgb,var(--mauve) 40%,transparent)}
+.b-card.hl .big{background:linear-gradient(110deg,var(--mauve),var(--pink) 45%,var(--peach));-webkit-background-clip:text;background-clip:text;color:transparent}
+.b-pill.acc{background:color-mix(in srgb,var(--mauve) 20%,transparent);border-color:color-mix(in srgb,var(--mauve) 45%,transparent)}
+.b-pill:nth-child(5n+1){--pc:var(--blue)} .b-pill:nth-child(5n+2){--pc:var(--green)} .b-pill:nth-child(5n+3){--pc:var(--peach)}
+.b-pill:nth-child(5n+4){--pc:var(--pink)} .b-pill:nth-child(5n+5){--pc:var(--teal)}
+.b-pill:not(.warn):not(.acc){border-color:color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 10%,transparent)}
+
+/* pickers: the selected option takes the section's accent (brief = mauve, each routine its own colour) */
+#rv .tmode button[aria-pressed="true"],:is(#rv,#brief) .kplan .pseg button[aria-pressed="true"]{background:var(--acc,var(--mauve));color:var(--crust)}
+:is(#rv,#brief) .kplan .pseg{grid-auto-flow:column}
+:is(#rv,#brief) .kplan .pseg button:nth-child(1){--sc:var(--peach)} :is(#rv,#brief) .kplan .pseg button:nth-child(2){--sc:var(--green)} :is(#rv,#brief) .kplan .pseg button:nth-child(3){--sc:var(--sky)}
+:is(#rv,#brief) .kplan .pseg button[aria-pressed="true"]{background:var(--sc,var(--mauve))}
+:is(#rv,#brief) .kplan .psum span:nth-child(1){--sc:var(--peach)} :is(#rv,#brief) .kplan .psum span:nth-child(2){--sc:var(--green)} :is(#rv,#brief) .kplan .psum span:nth-child(3){--sc:var(--sky)}
+:is(#rv,#brief) .kplan .psum span.on{background:color-mix(in srgb,var(--sc) 16%,transparent);color:var(--sc)}
+:is(#rv,#brief) .kplan .psum span.on small{color:var(--sc)}
+
+/* routine: section headings + cards in rainbow order */
+#rv .section:nth-of-type(6n+1){--hc:var(--blue)} #rv .section:nth-of-type(6n+2){--hc:var(--green)} #rv .section:nth-of-type(6n+3){--hc:var(--yellow)}
+#rv .section:nth-of-type(6n+4){--hc:var(--pink)} #rv .section:nth-of-type(6n+5){--hc:var(--teal)} #rv .section:nth-of-type(6n+6){--hc:var(--peach)}
+#rv .section > h2,#rv .section > .sechead h2{color:var(--hc,var(--acc))}
+#rv .card{border-color:color-mix(in srgb,var(--hc,var(--acc)) 22%,var(--s0))}
+#rv .ch b{color:var(--hc,var(--acc))}
+
+/* caffeine: each Dose sub-tab its own colour */
+.dz .seg button:nth-child(5n+1){--sc:var(--peach)} .dz .seg button:nth-child(5n+2){--sc:var(--blue)} .dz .seg button:nth-child(5n+3){--sc:var(--green)}
+.dz .seg button:nth-child(5n+4){--sc:var(--pink)} .dz .seg button:nth-child(5n+5){--sc:var(--mauve)}
+.dz .seg button.on{background:var(--sc);color:var(--crust)}
+#dv .tab[data-view="today"]{--sc:var(--peach)} #dv .tab[data-view="log"]{--sc:var(--blue)} #dv .tab[data-view="stats"]{--sc:var(--green)}
+#dv .tab[data-view="pills"]{--sc:var(--pink)} #dv .tab[data-view="more"]{--sc:var(--mauve)}
+#dv .tab svg{color:var(--sc)}
+#dv .tab.on{background:var(--sc);color:var(--crust)} #dv .tab.on svg{color:var(--crust)}
+.dz .pbtn:nth-child(1){background:var(--peach)} .dz .pbtn:nth-child(2){background:var(--yellow)} .dz .pbtn:nth-child(3){background:var(--green)}
+.dz .pbtn.alt{background:var(--base)}
