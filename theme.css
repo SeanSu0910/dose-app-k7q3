@@ -495,6 +495,7 @@ body::before{background:radial-gradient(60vmax 45vmax at 110% -12%,rgba(203,166,
 
 /* v3.8.1 · darker widgets: cards sit just above the app background, boxes inside them sit below it */
 :root{--cardbg:#1f1f2f;--card2:var(--mantle)}
+.b-card,.b-card.hl,.dz .card{background:var(--cardbg)}
 .b-card{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 6%,var(--cardbg)),var(--cardbg) 70%)}
 .b-card.hl{background:linear-gradient(150deg,color-mix(in srgb,var(--mauve) 20%,var(--cardbg)),color-mix(in srgb,var(--blue) 9%,var(--cardbg)) 50%,color-mix(in srgb,var(--pink) 6%,var(--cardbg)))}
 .dz .card,#kset .card-ish,.set-new,.set-rows{background:var(--cardbg)}

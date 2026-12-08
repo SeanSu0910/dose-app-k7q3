@@ -1,7 +1,7 @@
 /* Kairos — main Settings: app version + what's new, update check, sync status, export / import everything. */
-const KAIROS_VERSION = '3.8.2'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
+const KAIROS_VERSION = '3.8.3'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
 const KAIROS_NEW = {
-  version: '3.8.2', date: 'Dec 8, 2026',
+  version: '3.8.3', date: 'Dec 8, 2026',
   items: [
     'Darker cards: every card is now the same dark shade as the app\u2019s background, with just its colour outline, so the colours stand out instead of a bright grey box.',
     'More colour: Kairos now uses the full Catppuccin Mocha palette. Every Brief card has its own colour (weather in sky blue, check-ins in green, heads up in yellow, outfits in pink and so on), each bottom tab and Caffeine sub-tab has its own, and the Plan picker colours Start, Leave and There differently.',
