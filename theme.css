@@ -492,3 +492,11 @@ body::before{background:radial-gradient(60vmax 45vmax at 110% -12%,rgba(203,166,
 #dv .tab.on{background:var(--sc);color:var(--crust)} #dv .tab.on svg{color:var(--crust)}
 .dz .pbtn:nth-child(1){background:var(--peach)} .dz .pbtn:nth-child(2){background:var(--yellow)} .dz .pbtn:nth-child(3){background:var(--green)}
 .dz .pbtn.alt{background:var(--base)}
+
+/* v3.8.1 · darker widgets: cards sit just above the app background, boxes inside them sit below it */
+:root{--cardbg:#232335;--card2:var(--mantle)}
+.b-card{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 6%,var(--cardbg)),var(--cardbg) 70%)}
+.b-card.hl{background:linear-gradient(150deg,color-mix(in srgb,var(--mauve) 20%,var(--cardbg)),color-mix(in srgb,var(--blue) 9%,var(--cardbg)) 50%,color-mix(in srgb,var(--pink) 6%,var(--cardbg)))}
+.dz .card,#kset .card-ish,.set-new,.set-rows{background:var(--cardbg)}
+.dz .card :is(.trio>div,.stat,.tile,.in,.facts li,.split,.btn,.small-btn,.pbtn.alt){background:var(--mantle)}
+.b-pill,.b-hist button,.sync-pill,.gear{background:var(--cardbg)}
