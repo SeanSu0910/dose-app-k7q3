@@ -142,10 +142,13 @@ function isClean(run){if(!run.trackGaps)return false;if(run.records.filter(timed
 function briefDay(date){try{return window.BRIEF_DAY?window.BRIEF_DAY(dkey(date)):null}catch(e){return null}}
 function routineFor(date){const b=briefDay(date);if(b&&b.routine&&R[b.routine])return b.routine;const d=new Date(date).getDay();if((d===0||d===6)&&settings.freeWeekends)return 'free';return settings.lateDays.includes(d)?'late':'morning'}
 function autoPick(){const h=new Date().getHours();if(h>=17||h<4)return 'night';return routineFor(now())}
+/* a past run's total, re-sized to today's steps: time on steps that no longer exist comes off, and any current
+   required step the run didn't have goes in at its par (e.g. a smoothie swapped for a longer breakfast) */
+function adjTotal(x){const st=settings.steps[fam(x.routine)]||[];const cur=new Set();st.forEach(s=>namesOf(s).forEach(n=>cur.add(n)));const have=new Set(x.records.map(r=>r.name));let t=x.total;for(const rec of x.records)if(!cur.has(rec.name)&&!rec.skipped)t-=(rec.dur||0);for(const s of st)if(!s.optional&&!s.washOnly&&!namesOf(s).some(n=>have.has(n)))t+=s.target*1000;return Math.max(0,t)}
 function needFor(r){
-  const own=runs.filter(x=>x.routine===r&&isDl(x)).map(x=>x.total);
+  const own=runs.filter(x=>x.routine===r&&isDl(x)).map(adjTotal);
   if(own.length>=3)return {need:pct(own,.75),basis:`From your last ${own.length} ${R[r].label.toLowerCase()}s, planning for a slower-than-usual one.`};
-  const famL=runs.filter(x=>fam(x.routine)===fam(r)&&isDl(x)).map(x=>x.total);
+  const famL=runs.filter(x=>fam(x.routine)===fam(r)&&isDl(x)).map(adjTotal);
   if(famL.length>=3)return {need:pct(famL,.75),basis:`From your ${famL.length} timed school mornings, planning for a slower-than-usual one.`};
   return {need:reqMs(r)+180000,basis:'Step pars plus 3 min of buffer. Gets smarter after 3 runs.'};
 }
@@ -170,10 +173,10 @@ function nightAt(v,t){
 }
 function washExtraMs(t){const sh=showerStep();return ((sh?hairShowerPar()-sh.target:0)+settings.steps.night.filter(s=>s.washOnly).reduce((a,s)=>a+s.target,0))*1000}
 function typicalFor(r){
-  if(r==='night'&&isHairWash(now())){const n=runs.filter(x=>x.routine==='night'&&!x.endedEarly&&!x.hairWash).map(x=>x.total);if(n.length)return {ms:median(n)+washExtraMs(),from:`your ${n.length} usual night${n.length>1?'s':''} plus hair wash`}}
-  const own=runs.filter(x=>x.routine===r&&!x.endedEarly).map(x=>x.total);
+  if(r==='night'&&isHairWash(now())){const n=runs.filter(x=>x.routine==='night'&&!x.endedEarly&&!x.hairWash).map(adjTotal);if(n.length)return {ms:median(n)+washExtraMs(),from:`your ${n.length} usual night${n.length>1?'s':''} plus hair wash`}}
+  const own=runs.filter(x=>x.routine===r&&!x.endedEarly).map(adjTotal);
   if(own.length)return {ms:median(own),from:`your ${own.length} ${R[r].label.toLowerCase()} run${own.length>1?'s':''}`};
-  const fm=runs.filter(x=>fam(x.routine)===fam(r)&&!x.endedEarly).map(x=>x.total);
+  const fm=runs.filter(x=>fam(x.routine)===fam(r)&&!x.endedEarly).map(adjTotal);
   if(fm.length)return {ms:median(fm),from:`your ${fm.length} timed mornings`};
   return {ms:allMs(r)+120000,from:'step pars plus 2 min'};
 }

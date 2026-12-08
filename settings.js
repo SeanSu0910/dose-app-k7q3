@@ -1,18 +1,9 @@
 /* Kairos — main Settings: app version + what's new, update check, sync status, export / import everything. */
-const KAIROS_VERSION = '3.7.1'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
+const KAIROS_VERSION = '3.7.2'; // keep in step with sw.js VERSION (kairos-vX.Y.Z)
 const KAIROS_NEW = {
-  version: '3.7.1', date: 'Dec 3, 2026',
+  version: '3.7.2', date: 'Dec 8, 2026',
   items: [
-    'Plans are one-time only. A morning plan changes just that one morning, and a night plan (Start at / Finish by) just that one night. If you don\u2019t touch Plan, you get your usual times: it says "Usual time \u00b7 nothing planned". Tapping a tab on its own changes nothing.',
-    'Late starts switch automatically: every brief now carries the next 14 days from your calendar, so Kairos knows a late start is coming (usual leave 10:40) before that day\u2019s brief even arrives. A plan you made still counts if the day turns out to be a late start.',
-    'Plan, redone: every routine now opens on one Plan control. Mornings: pick Leave by, Get there by or Start at, then set one big time with \u22125 / +5 (or tap the time to type it). Underneath you always see all three: start, leave and when you\u2019ll get there. It only changes that day; Reset to usual puts it back.',
-    'Night: the same Plan with Start at or Finish by (or no plan, start whenever). Below it, Plan tomorrow morning sits right on the Night screen with the alarm time.',
-    'The Brief has a smaller Plan card too: Plan tomorrow morning on the evening brief, Plan this morning on the morning brief. Changes show up everywhere at once.',
-    'Plan tomorrow the night before: the Night screen now has "Plan <day> morning" with Leave by, Get there by or Start at. It only changes that one morning (tap Reset to undo), and tomorrow\u2019s alarm time updates with it.',
-    'Start at: pick when you\u2019ll start your morning routine instead of when you leave. Kairos works out your leave time from how long your mornings usually take. Works on the morning screen too.',
-    'Hair-wash nights: the shower gets its own longer par that learns from your hair-wash nights, any step can have separate hair-wash start and done cues, and a step can be set to run on hair-wash nights only (Edit steps).',
-    'Ask for a change (here in Settings): type what you want changed. Every night around 4:37 AM Claude builds what\u2019s queued, tests it and pushes the update. If anything\u2019s unclear it asks you here instead.',
-    'Desktop and web: Kairos now fills the window and re-arranges as you resize it. Two columns on a laptop, three for the Brief on a big screen, and the Routine tab splits into plan on the left and stats on the right.',
+    'Swapped a step for a longer one (like the smoothie for a sit-down breakfast)? Your start time now counts the new step right away, at its par, instead of waiting for your runs to catch up. Once you\u2019ve timed it 3 times, your real times take over.',
   ],
 };
 
